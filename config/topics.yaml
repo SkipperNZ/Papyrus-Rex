@@ -1,0 +1,41 @@
+topics:
+  - id: aicr
+    name: AI Code Review
+    language: ru
+    description: >
+      LLM-агенты и ML-системы для автоматического code review: анализ merge
+      request'ов, генерация и ранжирование ревью-комментариев, снижение
+      галлюцинаций на доменном коде (внутренние API, проприетарные правила),
+      RAG по кодовой базе и графам символов, fine-tuning моделей под ревью,
+      бенчмарки качества ревью, сочетание static analysis и LLM.
+      НЕ интересно: генерация кода как таковая, copilot-автодополнение без
+      привязки к ревью, общие обзоры LLM без специфики ревью.
+    keywords:
+      - "code review"
+      - "pull request"
+      - "merge request"
+      - "static analysis"
+      - "code quality"
+      - "review comment"
+      - "coding agent"
+      - "bug detection"
+      - "program analysis"
+      - "SWE-bench"
+    negative_keywords:
+      - hiring
+      - webinar
+      - course discount
+    sources:
+      arxiv:
+        query: 'cat:cs.SE AND (abs:"code review" OR abs:"pull request" OR abs:"static analysis")'
+      hf_papers: {}
+      hackernews:
+        queries: ["code review AI", "code review LLM", "AI code review agent"]
+        min_points: 5
+      rss:
+        feeds_file: config/feeds/aicr.yaml
+    judge_threshold: 6
+    mode: stream
+    telegram_chat_id: "-1004446153224"
+    initial_backfill_days: 30
+    poll_interval_hours: 24

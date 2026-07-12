@@ -1,0 +1,128 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/w6EVzw76Geprx7c2vpMkvQSTpSs</id>
+  <title>arXiv Query: search_query=cat:cs.SE AND abs:"code review"&amp;id_list=&amp;start=0&amp;max_results=5</title>
+  <updated>2026-07-05T21:39:48Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=cat:cs.SE+AND+abs:%22code+review%22&amp;start=0&amp;max_results=5&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>5</opensearch:itemsPerPage>
+  <opensearch:totalResults>455</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2607.01904v1</id>
+    <title>AI Writes Faster Than Humans Can Review: A Longitudinal Study of an Enterprise 2x Mandate</title>
+    <updated>2026-07-02T09:03:32Z</updated>
+    <link href="https://arxiv.org/abs/2607.01904v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.01904v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Enterprises increasingly mandate AI coding tools and report large productivity gains, yet longitudinal evidence on how such a mandate unfolds is scarce. In this paper, we present a quantitative case study of a documented enterprise "2x" mandate at a mid-sized, AI-forward company that has been committed to doubling merged pull requests per engineer since mid-2025. In a panel of 802 developers and 196,212 pull requests (January 2024-April 2026), per-capita throughput eventually doubled, reaching 2.09x the pre-mandate baseline in April 2026, among the largest gains reported from a field deployment of AI coding tools to our knowledge. A staggered difference-in-differences design links the within-developer share of this gain to AI adoption and to a further gain that grows with accumulated use, with the mandate acting as a catalyst rather than a direct driver. Because adoption and usage intensity were not randomly assigned, we read this evidence as strongly implicating an adoption-and-use channel rather than as exact causal attribution. The gain is broadly shared across seniority yet concentrated in newer code and not separable across model generations. Adoption also restructured code review around automation: per-reviewer load roughly doubled and automated review overtook human review, while merge and revert rates held steady.</summary>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-07-02T09:03:32Z</published>
+    <arxiv:primary_category term="cs.SE"/>
+    <author>
+      <name>Hao He</name>
+    </author>
+    <author>
+      <name>Shyam Agarwal</name>
+    </author>
+    <author>
+      <name>Yegor Denisov-Blanch</name>
+    </author>
+    <author>
+      <name>Pavel Azaletskiy</name>
+    </author>
+    <author>
+      <name>Sanmi Koyejo</name>
+    </author>
+    <author>
+      <name>Bogdan Vasilescu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2607.01808v1</id>
+    <title>Archer: Towards Agentic Review for Compiler Optimizations</title>
+    <updated>2026-07-02T07:22:40Z</updated>
+    <link href="https://arxiv.org/abs/2607.01808v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.01808v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Modern compilers are frequently updated, but expert review capacity is highly limited, leading to delayed integration and, in some cases, subtle semantic bugs entering the compiler codebase. Automating the code review process with modern general code review agents may be feasible, but it faces critical challenges due to compiler complexity. In this paper, we use LLVM as our target compiler and present Archer, the first automated agentic code review tool for compiler optimizations. Archer constrains the agentic review process from both ends by using obligations to guide analysis and a deterministic validation guard to admit only findings backed by executable evidence.
+  We evaluated Archer on 70 open PRs and 328 closed PRs in LLVM from the last two months. The review results are shocking and concerning: Archer discovers that 21% of open PRs and 11% of closed PRs are buggy, i.e, introducing semantic bugs such as miscompilations in LLVM. Our findings expose a critical gap in the capacity for critical review in large compiler projects and demonstrate the practical value of Archer as an additional reviewer.</summary>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-07-02T07:22:40Z</published>
+    <arxiv:primary_category term="cs.SE"/>
+    <author>
+      <name>Yunbo Ni</name>
+    </author>
+    <author>
+      <name>Shaohua Li</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.28438v1</id>
+    <title>When AI Reviews Its Own Code: Recursive Self-Training Collapse in Code LLMs</title>
+    <updated>2026-06-26T07:35:43Z</updated>
+    <link href="https://arxiv.org/abs/2606.28438v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.28438v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Recursive self-training can degrade neural generative models when generated data is reused without fresh human data or external quality control. We study this risk in code LLMs, where AI-generated code can enter real repositories, later become training data, and create a repository-scale self-training loop. While software development traditionally interrupts this loop through pull-request review, tests, compilation, and human approval, AI coding tools now produce code faster than humans can review it, and code review itself is increasingly automated by AI systems. We therefore compare three recursive fine-tuning regimes: no review, Human-gate review using model-independent filters such as compilation and static quality checks, and AI-self-gate review using the code LLM's own signals such as perplexity and binary self-scoring. Across multiple code LLMs and benchmarks, no review collapses fastest, Human-gate filters slow but do not stop collapse, and AI-self-gate filters can look strong early but later lose their filtering effect. In the clearest case, the binary self-gate enters a rubber-stamp regime where acceptance scores rise while benchmark correctness falls. We explain this behavior by formulating review as gated distributional reweighting, proving that AI self-gating degenerates to ungated self-training under a self-confirming acceptance condition, and giving a spectral analysis of representation-level covariance concentration under recursive retraining. These results suggest that stable recursive code LLM training requires exogenous verification rather than model-coupled self-review.</summary>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-26T07:35:43Z</published>
+    <arxiv:comment>Under Review</arxiv:comment>
+    <arxiv:primary_category term="cs.SE"/>
+    <author>
+      <name>Xinyuan Song</name>
+    </author>
+    <author>
+      <name>Zekun Cai</name>
+    </author>
+    <author>
+      <name>Liang Zhao</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.26505v1</id>
+    <title>Same Scrutiny, More Time: Eye Tracking Insights into Reviewing LLM-Labelled Code</title>
+    <updated>2026-06-25T01:23:05Z</updated>
+    <link href="https://arxiv.org/abs/2606.26505v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.26505v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Modern software development increasingly involves the use of large language models (LLMs) to generate code. Despite their rapid advancement, LLMs remain prone to errors and hallucinations, emphasizing the importance of careful code inspection. However, in practice, developers' trust in LLM-generated code and their willingness to review it thoroughly may differ from these recommendations. How developers actually behave when reviewing LLM-generated code remains largely unexplored. In this study, we conduct a Wizard-of-Oz experiment to examine how software engineers behave when code is explicitly labeled as LLM-generated during a code review task. We collect both behavioral data and participant feedback through eye-tracking and exit interviews. Combining Bayesian data analysis with qualitative analysis, we found that while the thoroughness of code review did not change for participants, they spent more time fixating on LLM-labelled code, indicating that the label itself influences attention. Practitioners also adapted their review strategy for LLM-labelled code by assessing the code based on specific criteria (e.g., logical correctness), or using the prompt to guide their review. These findings inform LLM-based tool design on labelling while incorporating the prompt as a software artifact. Our study reveals a gap between reviewers' intentions and actual reviewing behaviour, highlighting the need for software companies to revisit their AI policies (particularly regarding LLM-assisted development) to better support developers in reviewing LLM-generated code.</summary>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.HC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-25T01:23:05Z</published>
+    <arxiv:comment>Accepted at the 41st IEEE/ACM International Conference on Automated Software Engineering (ASE 2026)</arxiv:comment>
+    <arxiv:primary_category term="cs.SE"/>
+    <author>
+      <name>Ranim Khojah</name>
+    </author>
+    <author>
+      <name>Francisco Gomes de Oliveira Neto</name>
+    </author>
+    <author>
+      <name>Mazen Mohamad</name>
+    </author>
+    <author>
+      <name>Julian Frattini</name>
+    </author>
+    <author>
+      <name>Philipp Leitner</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.23130v2</id>
+    <title>Understanding the (In)Security of Vibe-Coded Applications</title>
+    <updated>2026-06-23T05:37:57Z</updated>
+    <link href="https://arxiv.org/abs/2606.23130v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.23130v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Recent advances in large language models (LLMs) have enabled vibe coding, an emerging software development paradigm in which users create applications primarily through natural-language interactions with AI agents. Due to its low barrier to entry, vibe coding is rapidly gaining adoption in practice. Unlike conventional AI-assisted programming, where developers remain responsible for implementation and code review, vibe coding delegates a substantial portion of development to AI systems. This shift raises a fundamental question: how (in)secure are applications developed through vibe coding? In this paper, we conduct a systematic study of the security of vibe-coded applications. We collect a large corpus of real-world applications developed using popular AI agents and design a vulnerability analysis framework that combines agent-assisted code auditing with human validation. Using this framework, we examine the prevalence, severity, and root causes of vulnerabilities in the deployed vibe-coded applications. Our study reveals several key findings: (1) vibe-coded applications exhibit recurring vulnerability patterns that differ from those commonly observed in conventional software development workflows, including placeholder logic, unfiltered input, and secret exposure; (2) these vulnerabilities arise from systematic limitations of AI agents throughout the vibe-coding lifecycle, such as memory loss, locally optimized objectives and insufficient security knowledge; and (3) while advances in LLM capabilities and improved prompting strategies can reduce the incidence of vulnerabilities, they do not eliminate the underlying security risks. Overall, our study provides an empirical understanding of the security landscape of vibe-coded applications and lays the groundwork for addressing the security challenges introduced by the growing delegation of software development to AI systems.</summary>
+    <category term="cs.CR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-22T10:19:07Z</published>
+    <arxiv:primary_category term="cs.CR"/>
+    <author>
+      <name>Junquan Deng</name>
+    </author>
+    <author>
+      <name>Zhiyu Fan</name>
+    </author>
+    <author>
+      <name>Ruijie Meng</name>
+    </author>
+  </entry>
+</feed>

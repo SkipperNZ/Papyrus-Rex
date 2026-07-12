@@ -1,0 +1,1095 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>The latest from GitHub&#039;s engineering team - The GitHub Blog</title>
+	<atom:link href="https://github.blog/engineering/feed/" rel="self" type="application/rss+xml" />
+	<link>https://github.blog/engineering/</link>
+	<description>Updates, ideas, and inspiration from GitHub to help developers build and design software.</description>
+	<lastBuildDate>Thu, 14 May 2026 15:05:14 +0000</lastBuildDate>
+	<language>en-US</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.0</generator>
+
+<image>
+	<url>https://github.blog/wp-content/uploads/2019/01/cropped-github-favicon-512.png?fit=32%2C32</url>
+	<title>The latest from GitHub&#039;s engineering team - The GitHub Blog</title>
+	<link>https://github.blog/engineering/</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+<site xmlns="com-wordpress:feed-additions:1">153214340</site>	<item>
+		<title>From latency to instant: Modernizing GitHub Issues navigation performance</title>
+		<link>https://github.blog/engineering/architecture-optimization/from-latency-to-instant-modernizing-github-issues-navigation-performance/</link>
+		
+		<dc:creator><![CDATA[Natalie Guevara]]></dc:creator>
+		<pubDate>Thu, 14 May 2026 16:00:00 +0000</pubDate>
+				<category><![CDATA[Architecture & optimization]]></category>
+		<category><![CDATA[Engineering]]></category>
+		<category><![CDATA[engineering]]></category>
+		<category><![CDATA[GitHub Issues]]></category>
+		<guid isPermaLink="false">https://github.blog/?p=96052</guid>
+
+					<description><![CDATA[<p>How the GitHub Issues team used client-side caching, smart prefetching, and service workers to make navigation feel instant.</p>
+<p>The post <a href="https://github.blog/engineering/architecture-optimization/from-latency-to-instant-modernizing-github-issues-navigation-performance/">From latency to instant: Modernizing GitHub Issues navigation performance</a> appeared first on <a href="https://github.blog">The GitHub Blog</a>.</p>
+]]></description>
+										<content:encoded><![CDATA[<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN" "http://www.w3.org/TR/REC-html40/loose.dtd">
+<html><body><p class="wp-block-paragraph">When you&rsquo;re working through a backlog&mdash;opening an issue, jumping to a linked thread, then back to the list&mdash;latency isn&rsquo;t just a metric. It&rsquo;s a context switch. Even small delays add up, and they hit hardest at the exact moments developers are trying to stay in flow. It&rsquo;s not that GitHub Issues was &ldquo;slow&rdquo; in isolation; it&rsquo;s that too many navigations still paid the cost of redundant data fetching, breaking flow again and again.</p>
+
+
+
+<p class="wp-block-paragraph">Earlier this year, we set out to fix that&mdash;not by chasing marginal backend wins, but by changing how issue pages load end-to-end. Our approach was to shift work to the client and optimize perceived latency: render instantly from locally available data, then revalidate in the background. To make that work, we built a client-side caching layer backed by IndexedDB, added a preheating strategy to improve cache hit rates without spamming requests, and introduced a service worker so cached data remains usable even on hard navigations.</p>
+
+
+
+<p class="wp-block-paragraph">In this post, we&rsquo;ll walk through how the system works and what changed in practice. We&rsquo;ll cover the metric we optimized for; the caching and preheating architecture; how the service worker speeds up navigation paths that used to be slow; and the results across real-world usage. We&rsquo;ll also dig into the tradeoffs&mdash;because this approach isn&rsquo;t free&mdash;and what still needs to happen to make &ldquo;fast&rdquo; the default across every path into Issues. If you&rsquo;re building a data-heavy web app, these patterns are directly transferable: you can apply the same model to reduce perceived latency in your own system without waiting for a full rewrite.</p>
+
+
+
+<h2 class="wp-block-heading" id="h-the-speed-of-thought-web-performance-in-2026">The speed of thought: Web performance in 2026</h2>
+
+
+
+<p class="wp-block-paragraph">In 2026, &ldquo;fast enough&rdquo; is not a competitive bar. For developer tools, latency is product quality. When someone is triaging multiple issues, reviewing a feature request or reporting a bug, every avoidable wait breaks flow.</p>
+
+
+
+<p class="wp-block-paragraph">Modern local-first tools and aggressively optimized clients have moved the standard from &ldquo;loads in a second&rdquo; to &ldquo;feels instant.&rdquo; In this world, users do not benchmark us against old web apps. They benchmark us against the fastest experience they have ever had every day.</p>
+
+
+
+<p class="wp-block-paragraph">GitHub Issues is not a small surface area. Every week millions of people around the world rely on Issues to keep their codebase running smoothly. As Issues also becomes the planning layer for AI-assisted work, perceived performance becomes even more critical: if the loop between intent and feedback is slow, the entire system feels slow.</p>
+
+
+
+<p class="wp-block-paragraph">We heard the same problems from both internal teams and the community: Issues felt too heavy compared to tools built with speed as a first principle. The bottleneck was not feature depth or correctness. It was architecture and request lifecycle. Too many common paths still paid the full cost of server rendering, network fetches, and client boot, even when data had effectively been seen before.</p>
+
+
+
+<p class="wp-block-paragraph">Our Issues Performance team&rsquo;s job was to close that gap. The objective was straightforward and technical: redesign data flow and navigation behavior so the product feels instant by default.</p>
+
+
+
+<p class="wp-block-paragraph">Before changing architecture, we needed to align on what &ldquo;fast&rdquo; means in user terms and how to measure it. Generic page metrics are useful, but they are not sufficient for a complex product surface like Issues.</p>
+
+
+
+<p class="wp-block-paragraph">We use HPC (Highest Priority Content), an internal metric closely aligned with <a href="https://web.dev/articles/lcp">Web Vitals LCP</a>, to measure when the primary content (the content users care about) on the page is first rendered. Like LCP, this is anchored to a single HTML element selected by the browser, which on issue pages is most often the issue title or the issue body. If that element is rendered quickly, the experience feels responsive even if non-critical page regions are still loading.</p>
+
+
+
+<p class="wp-block-paragraph">Operationally, we bucket navigations using HPC thresholds:</p>
+
+
+
+<ul class="wp-block-list">
+<li>Instant: HPC &lt; 200 ms</li>
+
+
+
+<li>Fast: HPC &lt; 1000 ms</li>
+
+
+
+<li>Slow: HPC &gt;= 1000 ms</li>
+</ul>
+
+
+
+<p class="wp-block-paragraph">These thresholds give us a practical model for user-perceived speed, not just raw backend latency. The &lt;200 ms bucket maps to interactions that feel immediate in real workflows, while the &lt;1000 ms bucket captures experiences that are still acceptable but no longer invisible to users.</p>
+
+
+
+<p class="wp-block-paragraph">This is also the point at which our measurement philosophy evolved. Historically, we dedicated significant effort to tracking the p90 and p99 of the HPC and minimizing the worst tail of the distribution. While this work remains important, it does not inherently ensure that the product feels fast for the majority of users. It is possible to enhance the p99 of the HPC while still leaving the median experience feeling sluggish.</p>
+
+
+
+<p class="wp-block-paragraph">For this initiative, we shifted focus toward distribution quality: how many navigations land in our fast and instant buckets across the whole population? The goal is not just fewer terrible outliers. It&rsquo;s to make speed the default path for the majority of sessions.</p>
+
+
+
+<h2 class="wp-block-heading" id="h-the-baseline-navigation-mix-before-we-changed-anything">The baseline: Navigation mix before we changed anything</h2>
+
+
+
+<p class="wp-block-paragraph">Before implementing optimizations, we needed a clear model of how users were actually reaching <code>issues#show</code> (the route for viewing an issue). Treating all navigations as one class of traffic would hide the real bottlenecks.</p>
+
+
+
+<p class="wp-block-paragraph">We identified three primary navigation types:</p>
+
+
+
+<ul class="wp-block-list">
+<li><strong>Hard navigation:</strong> a full browser load (cold start or refresh) where we pay the full cost of network, server rendering, asset loading, JavaScript boot and React hydration.</li>
+
+
+
+<li><strong>Turbo navigation:</strong> a <a href="https://github.com/hotwired/turbo-rails">Rails Turbo</a> transition that updates targeted page regions without a full reload. It avoids some hard-navigation overhead but still depends heavily on server-rendered responses.</li>
+
+
+
+<li><strong>Soft navigation (React):</strong> a client-side transition inside the existing React runtime, where we can often avoid full page bootstrap costs.</li>
+</ul>
+
+
+
+<p class="wp-block-paragraph">Our measured distribution at the start of the workstream was:</p>
+
+
+
+<figure class="wp-block-image size-large"><img data-recalc-dims="1" fetchpriority="high" decoding="async" height="336" width="1024" src="https://github.blog/wp-content/uploads/2026/05/trafficDistro.png?resize=1024%2C336" alt="Graph showing navigation mix for issues show route (57.6% hard, 37.5% react)." class="wp-image-96053" srcset="https://github.blog/wp-content/uploads/2026/05/trafficDistro.png?w=1034 1034w, https://github.blog/wp-content/uploads/2026/05/trafficDistro.png?w=300 300w, https://github.blog/wp-content/uploads/2026/05/trafficDistro.png?w=768 768w, https://github.blog/wp-content/uploads/2026/05/trafficDistro.png?w=1024 1024w, https://github.blog/wp-content/uploads/2026/05/trafficDistro.png?w=1032 1032w" sizes="(max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<p class="wp-block-paragraph">That distribution made one thing obvious: the dominant path was also the slowest. Any strategy focused only on React soft navigations could improve part of the experience, but it could not move overall perceived performance enough on its own.</p>
+
+
+
+<figure class="wp-block-image size-large"><img data-recalc-dims="1" decoding="async" height="335" width="1024" src="https://github.blog/wp-content/uploads/2026/05/trafficPerf.png?resize=1024%2C335" alt="Graph showing HPC distribution by navigation type (2.05 hard, 1.76 turbo, 1.04 react)." class="wp-image-96054" srcset="https://github.blog/wp-content/uploads/2026/05/trafficPerf.png?w=1035 1035w, https://github.blog/wp-content/uploads/2026/05/trafficPerf.png?w=300 300w, https://github.blog/wp-content/uploads/2026/05/trafficPerf.png?w=768 768w, https://github.blog/wp-content/uploads/2026/05/trafficPerf.png?w=1024 1024w, https://github.blog/wp-content/uploads/2026/05/trafficPerf.png?w=1032 1032w" sizes="(max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<p class="wp-block-paragraph">This baseline shaped our next architecture decisions: improve the fast paths and reduce the hard-navigation penalty, because that&rsquo;s where most users were seeing the most latency.</p>
+
+
+
+<p class="wp-block-paragraph">One thing to note: GitHub is still in the middle of moving from Rails-rendered pages to a React frontend. During that transition, many user journeys cross the Rails/React boundary. When that happens&mdash;for example, navigating from a Rails page into Issues&mdash;the browser often has to do a full hard navigation and cold boot. That boundary crossing is a big reason hard navigations made up the largest share of our baseline.</p>
+
+
+
+<p class="wp-block-paragraph">We expect that share of hard navigations to decrease over time as more surfaces become React-native. But we could not wait for platform migration alone to solve our problem. We started by optimizing React soft navigations first, where we had immediate architectural leverage and could ship improvements quickly.</p>
+
+
+
+<p class="wp-block-paragraph">Once we aligned on the target, our strategy became clear: build a local-first application model with stale-while-revalidate. That means rendering immediately from locally available data to minimize user-visible latency, then asynchronously revalidating against the server and reconciling the UI if newer data exists.</p>
+
+
+
+<h2 class="wp-block-heading" id="h-step-1-client-side-caching-with-indexeddb">Step 1: Client-side caching with IndexedDB</h2>
+
+
+
+<p class="wp-block-paragraph">We started where we had the most leverage and where we want to move most traffic in the future: React soft navigations. In this path, the runtime is already alive, so the dominant cost is usually data fetch latency, not application boot. If we could remove network from repeated visits, we could move a large slice of traffic into the instant bucket.</p>
+
+
+
+<p class="wp-block-paragraph">Our pre-workstream analysis showed a strong repeated-access pattern: users reopen the same issues frequently during triage and collaboration loops. Based on that behavior, we estimated a potential cache-hit ratio of roughly 30% for <code>issues#show</code> and used that as the initial viability threshold.</p>
+
+
+
+<figure class="wp-block-image size-large"><img data-recalc-dims="1" decoding="async" height="443" width="1024" src="https://github.blog/wp-content/uploads/2026/05/softNavFlow.png?resize=1024%2C443" alt="Architectural diagram showing the client cache layer." class="wp-image-96055" srcset="https://github.blog/wp-content/uploads/2026/05/softNavFlow.png?w=2452 2452w, https://github.blog/wp-content/uploads/2026/05/softNavFlow.png?w=300 300w, https://github.blog/wp-content/uploads/2026/05/softNavFlow.png?w=768 768w, https://github.blog/wp-content/uploads/2026/05/softNavFlow.png?w=1024 1024w, https://github.blog/wp-content/uploads/2026/05/softNavFlow.png?w=1536 1536w, https://github.blog/wp-content/uploads/2026/05/softNavFlow.png?w=2048 2048w" sizes="(max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<p class="wp-block-paragraph">The implementation was to extend our current in-memory store with a persistent client cache in IndexedDB.</p>
+
+
+
+<p class="wp-block-paragraph">Why we chose IndexedDB for this layer:</p>
+
+
+
+<ul class="wp-block-list">
+<li>Durable browser storage that survives tab closes and browser restarts, unlike memory-only stores.</li>
+
+
+
+<li>Indexed object-store model, which gives efficient key-based lookups for issue query payloads.</li>
+
+
+
+<li>Larger practical quota than <a href="https://developer.mozilla.org/docs/Web/API/Window/localStorage">localStorage</a>, making it appropriate for real working sets.</li>
+</ul>
+
+
+
+<p class="wp-block-paragraph">On top of that storage layer, we implemented stale-while-revalidate semantics:</p>
+
+
+
+<ul class="wp-block-list">
+<li><strong>Read path</strong>: on soft navigation, attempt to hydrate from local cache first and render immediately.</li>
+
+
+
+<li><strong>Revalidation path</strong>: issue a background network request for freshness and reconcile the in-memory store if data changed.</li>
+
+
+
+<li><strong>Failure behavior</strong>: when network is degraded, users still get a usable page from cache, with freshness reconciled once connectivity recovers, introducing a new graceful-degradation model.</li>
+</ul>
+
+
+
+<p class="wp-block-paragraph">The architectural point is that this is not &ldquo;cache or correctness.&rdquo; It is latency-first rendering with asynchronous consistency checks on the same navigation.</p>
+
+
+
+<p class="wp-block-paragraph">Initial production results validated the model. After broad rollout to all users, approximately 22% of React navigations became instant&mdash;up from 4% pre-launch&mdash;representing about 15% of total request volume. Observed cache-hit ratio landed around one-third (~33%), which was consistent with the earlier revisit analysis.</p>
+
+
+
+<figure class="wp-block-image size-large"><img data-recalc-dims="1" loading="lazy" decoding="async" height="592" width="1024" src="https://github.blog/wp-content/uploads/2026/05/softNavIncrease.png?resize=1024%2C592" alt="Graph showing HPC distribution after cache rollout." class="wp-image-96056" srcset="https://github.blog/wp-content/uploads/2026/05/softNavIncrease.png?w=1030 1030w, https://github.blog/wp-content/uploads/2026/05/softNavIncrease.png?w=300 300w, https://github.blog/wp-content/uploads/2026/05/softNavIncrease.png?w=768 768w, https://github.blog/wp-content/uploads/2026/05/softNavIncrease.png?w=1024 1024w" sizes="auto, (max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<p class="wp-block-paragraph">The main tradeoff is controlled staleness. We measured server/cache divergence at about 4.7% and treated that as an explicit operating envelope: acceptable for the perceived speed gains on soft navigations, with safeguards to limit user-visible inconsistency.</p>
+
+
+
+<h2 class="wp-block-heading" id="h-moving-the-needle-on-cache-hit-ratios">Moving the needle on cache-hit ratios</h2>
+
+
+
+<p class="wp-block-paragraph">Caching is only as good as its cache-hit ratio. The IndexedDB-backed SWR (Stale-While-Revalidate) layer gave us a strong first step, but a one-third hit rate also exposed the next limitation: most navigations still arrived before the data did.</p>
+
+
+
+<p class="wp-block-paragraph">The naive answer was obvious: prefetch every likely next issue as early as possible. We explored that direction and quickly ran into the real constraint, which was not implementation complexity but capacity. On high-fanout surfaces such as issue lists, dashboards, and projects, eager prefetching amplifies request volume, creates N+1-style access patterns and pushes unnecessary compute onto the system for pages a user may never open.</p>
+
+
+
+<p class="wp-block-paragraph">So we changed the objective. Instead of trying to make prefetched data always fresh, we optimized for a cheaper and more scalable condition: make sure some usable data is already local by the time the user clicks.</p>
+
+
+
+<figure class="wp-block-image size-large"><img data-recalc-dims="1" loading="lazy" decoding="async" height="237" width="1024" src="https://github.blog/wp-content/uploads/2026/05/preheatFlow.png?resize=1024%2C237" alt="Flow diagram showing preheating process. Steps are: Look at issues index, For each issue in the list trigger a preheat request, Is data in the cache present? if yes, add to IndexDB. If no, fetch data, then add to IndexDB." class="wp-image-96057" srcset="https://github.blog/wp-content/uploads/2026/05/preheatFlow.png?w=2276 2276w, https://github.blog/wp-content/uploads/2026/05/preheatFlow.png?w=300 300w, https://github.blog/wp-content/uploads/2026/05/preheatFlow.png?w=768 768w, https://github.blog/wp-content/uploads/2026/05/preheatFlow.png?w=1024 1024w, https://github.blog/wp-content/uploads/2026/05/preheatFlow.png?w=1536 1536w, https://github.blog/wp-content/uploads/2026/05/preheatFlow.png?w=2048 2048w" sizes="auto, (max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<p class="wp-block-paragraph">That is preheating. Preheating proactively walks high-intent issue references and prepares cache entries ahead of navigation, but it only hits the network when the issue is not already present in the client cache. If usable data already exists, preheating stops. This makes it fundamentally different from traditional preloading. It is cache-population logic, not freshness-enforcement logic.</p>
+
+
+
+<p class="wp-block-paragraph">This is an explicit tradeoff between freshness and capacity usage. We are willing to serve data that may be slightly stale if that allows the navigation itself to complete near instantaneous, because once the user opens the issue, we can still revalidate in the background and converge to the latest server state.</p>
+
+
+
+<p class="wp-block-paragraph">To support that model efficiently, we introduced an in-memory cache version in front of IndexedDB. IndexedDB gives persistence across tabs and sessions, but it is still asynchronous and therefore not free on the critical path. The in-memory layer sits between the active in-memory store and persistent storage, allowing hot issue payloads to be served synchronously without paying even the IndexedDB read cost. In practice, this removes another async boundary from soft navigation and materially increases the probability of rendering directly from memory.</p>
+
+
+
+<figure class="wp-block-image size-large"><img data-recalc-dims="1" loading="lazy" decoding="async" height="389" width="1024" src="https://github.blog/wp-content/uploads/2026/05/hotcacheArch.png?resize=1024%2C389" alt="Diagram showing the in-memory cache layer." class="wp-image-96058" srcset="https://github.blog/wp-content/uploads/2026/05/hotcacheArch.png?w=2752 2752w, https://github.blog/wp-content/uploads/2026/05/hotcacheArch.png?w=300 300w, https://github.blog/wp-content/uploads/2026/05/hotcacheArch.png?w=768 768w, https://github.blog/wp-content/uploads/2026/05/hotcacheArch.png?w=1024 1024w, https://github.blog/wp-content/uploads/2026/05/hotcacheArch.png?w=1536 1536w, https://github.blog/wp-content/uploads/2026/05/hotcacheArch.png?w=2048 2048w" sizes="auto, (max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<p class="wp-block-paragraph">Operationally, preheating is triggered from high-intent surfaces such as issue lists, dashboards, projects, and dependency views. Requests run on low-priority workers, are strictly rate-limited and are guarded by circuit breakers, so the mechanism backs off under pressure. User-initiated work always takes precedence over speculative fetches, allowing us to avoid the noisy-neighbor problem and keep the system stable while still improving cache-hit ratios for real user navigations.</p>
+
+
+
+<figure class="wp-block-image size-large"><img data-recalc-dims="1" loading="lazy" decoding="async" height="593" width="1024" src="https://github.blog/wp-content/uploads/2026/05/preheatResults.png?resize=1024%2C593" alt="Graph showing HPC distribution after preheating rollout." class="wp-image-96059" srcset="https://github.blog/wp-content/uploads/2026/05/preheatResults.png?w=1036 1036w, https://github.blog/wp-content/uploads/2026/05/preheatResults.png?w=300 300w, https://github.blog/wp-content/uploads/2026/05/preheatResults.png?w=768 768w, https://github.blog/wp-content/uploads/2026/05/preheatResults.png?w=1024 1024w" sizes="auto, (max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<p class="wp-block-paragraph">The result was a large shift in distribution. After rolling out preheating broadly, instant navigations for <code>issues#show</code> increased to roughly 30% overall. For React navigations specifically, up to ~70% became instant. Cache-hit ratio rose to roughly 96%.</p>
+
+
+
+<p class="wp-block-paragraph">That tradeoff was acceptable. We spent a small amount of controlled background capacity to move a large percentage of real user navigations out of the network-bound path.</p>
+
+
+
+<h2 class="wp-block-heading" id="h-expanding-the-fast-path-optimizing-turbo-and-hard-navigations">Expanding the fast path: Optimizing turbo and hard navigations</h2>
+
+
+
+<p class="wp-block-paragraph">We were happy with the React navigation gains, but soft navigations aren&rsquo;t the whole story. Even as more of GitHub moves from Rails to React, hard navigations will always exist&mdash;refreshes, new tabs, direct URLs, and inbound links. Those cold starts still matter, so we wanted cached data to help there too.</p>
+
+
+
+<p class="wp-block-paragraph">The mechanism we chose was a service worker.</p>
+
+
+
+<p class="wp-block-paragraph">A <a href="https://developer.mozilla.org/docs/Web/API/Service_Worker_API">service worker</a> is a browser-managed script that runs outside the page itself and can intercept network requests before they reach the server. Conceptually, it sits between the browser and the origin as a programmable middleman. That makes it one of the few web platform primitives that can influence hard navigations without requiring the page&rsquo;s JavaScript runtime to already be active.</p>
+
+
+
+<p class="wp-block-paragraph">For <code>issues#show</code>, our service worker extends the same local-first model we built for React navigations. When the browser starts a navigation request for an issue page, the service worker intercepts it and checks whether the issue data is already available in local cache. If it is, the worker annotates the outgoing request with a specific header that tells the server it can skip a substantial amount of work.</p>
+
+
+
+<figure class="wp-block-image size-large"><img data-recalc-dims="1" loading="lazy" decoding="async" height="189" width="1024" src="https://github.blog/wp-content/uploads/2026/05/swFlow.png?resize=1024%2C189" alt="Diagram showing service worker interception flow." class="wp-image-96060" srcset="https://github.blog/wp-content/uploads/2026/05/swFlow.png?w=2790 2790w, https://github.blog/wp-content/uploads/2026/05/swFlow.png?w=300 300w, https://github.blog/wp-content/uploads/2026/05/swFlow.png?w=768 768w, https://github.blog/wp-content/uploads/2026/05/swFlow.png?w=1024 1024w, https://github.blog/wp-content/uploads/2026/05/swFlow.png?w=1536 1536w, https://github.blog/wp-content/uploads/2026/05/swFlow.png?w=2048 2048w" sizes="auto, (max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<p class="wp-block-paragraph">When the service worker detects a cache hit, it signals to the server via a request header. From there, the navigation splits into two paths:</p>
+
+
+
+<ul class="wp-block-list">
+<li><strong>Cache hit path</strong>: return a thin HTML shell (layout + minimal markup + JS), and let React render from the locally cached issue payload.</li>
+
+
+
+<li><strong>Cache miss path</strong>: return the normal response (server loads data and SSRs the page).</li>
+</ul>
+
+
+
+<p class="wp-block-paragraph">This is a strict optimization: if the cache is cold, stale, or the service worker isn&rsquo;t available, behavior falls back to the standard server-rendered path.</p>
+
+
+
+<p class="wp-block-paragraph">This had an especially strong effect on Turbo navigations, because Turbo paths are still heavily constrained by server response time. Once the service worker can signal that issue data is already present, the server spends much less time computing the application fragment, and Turbo benefits almost immediately from that reduction in backend work.</p>
+
+
+
+<figure class="wp-block-image size-large"><img data-recalc-dims="1" loading="lazy" decoding="async" height="332" width="1024" src="https://github.blog/wp-content/uploads/2026/05/swTurboImpact.png?resize=1024%2C332" alt="Graph showing HPC distribution for Turbo navigations after service worker rollout." class="wp-image-96061" srcset="https://github.blog/wp-content/uploads/2026/05/swTurboImpact.png?w=1035 1035w, https://github.blog/wp-content/uploads/2026/05/swTurboImpact.png?w=300 300w, https://github.blog/wp-content/uploads/2026/05/swTurboImpact.png?w=768 768w, https://github.blog/wp-content/uploads/2026/05/swTurboImpact.png?w=1024 1024w, https://github.blog/wp-content/uploads/2026/05/swTurboImpact.png?w=1032 1032w" sizes="auto, (max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<p class="wp-block-paragraph">Hard-navigation gains are real, but they are less immediately visible than Turbo gains: on cache-hit hard navigations, so we trade SSR time for client-side rendering. The critical path now becomes JavaScript download and execution.</p>
+
+
+
+<p class="wp-block-paragraph">To reduce that cost, we split code by route using <code>React.lazy</code> and dynamic route preloading, so only the code required for the current route is fetched up front. We apply the same principle at the component level, loading only what&rsquo;s necessary for the initial view and deferring non-critical modules. For example, we only fetch the issue editor bundle when a user enters edit mode, and use intent-based prefetching (like hover) to hide that latency without bloating the initial bundle.</p>
+
+
+
+<figure class="wp-block-image size-large"><img data-recalc-dims="1" loading="lazy" decoding="async" height="448" width="1024" src="https://github.blog/wp-content/uploads/2026/05/hardNavImpact.png?resize=1024%2C448" alt="Distribution showing HPC for Hard navs." class="wp-image-96062" srcset="https://github.blog/wp-content/uploads/2026/05/hardNavImpact.png?w=1038 1038w, https://github.blog/wp-content/uploads/2026/05/hardNavImpact.png?w=300 300w, https://github.blog/wp-content/uploads/2026/05/hardNavImpact.png?w=768 768w, https://github.blog/wp-content/uploads/2026/05/hardNavImpact.png?w=1024 1024w" sizes="auto, (max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<h2 class="wp-block-heading" id="h-the-results">The results</h2>
+
+
+
+<p class="wp-block-paragraph">After deploying these changes, we wanted to step back and look at the cumulative impact. We analyzed the HPC metric across the entire rollout period&mdash;from the initial IndexedDB cache through preheating, in-memory layering, and the service worker&mdash;and the trend is clear and sustained: the distribution is shifting toward fast.</p>
+
+
+
+<figure class="wp-block-image size-large"><img data-recalc-dims="1" loading="lazy" decoding="async" height="615" width="1024" src="https://github.blog/wp-content/uploads/2026/05/finalResults.png?resize=1024%2C615" alt="Chart showing the HPC drop over various percentiles." class="wp-image-96063" srcset="https://github.blog/wp-content/uploads/2026/05/finalResults.png?w=1998 1998w, https://github.blog/wp-content/uploads/2026/05/finalResults.png?w=300 300w, https://github.blog/wp-content/uploads/2026/05/finalResults.png?w=768 768w, https://github.blog/wp-content/uploads/2026/05/finalResults.png?w=1024 1024w, https://github.blog/wp-content/uploads/2026/05/finalResults.png?w=1536 1536w" sizes="auto, (max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<p class="wp-block-paragraph">Rather than cherry-pick a single good week, we looked at the full window to share some concrete wins from recent months. Below are the HPC percentiles across all issues#show traffic:</p>
+
+
+
+<ul class="wp-block-list">
+<li><strong>P10</strong>: ~600 ms &rarr; 70 ms &mdash; the fastest navigations moved firmly into the instant bucket, well below 200 ms.</li>
+
+
+
+<li><strong>P25</strong>: ~800 ms &rarr; 120 ms &mdash; a quarter of all navigations now complete in under 120 ms, down from nearly a full second.</li>
+
+
+
+<li><strong>P50</strong>: ~1,200 ms &rarr; 700 ms &mdash; the median experience crossed below the one-second threshold, moving from the slow bucket into fast.</li>
+
+
+
+<li><strong>P75</strong>: 1,800 ms &rarr; 1,400 ms &mdash; the upper quartile dropped by over 400 ms, shrinking the long tail of perceptible latency.</li>
+
+
+
+<li><strong>P90</strong>: 2,400 ms &rarr; 2,100 ms &mdash; even the slowest navigations improved, though this tail remains the clearest signal of where further work is needed.</li>
+</ul>
+
+
+
+<p class="wp-block-paragraph">The pattern that stands out is the outsized improvement in the lower percentiles. P10 and P25 compressed dramatically because cached and preheated navigations now dominate that part of the distribution. The median improved meaningfully but is still shaped by cold-start traffic. And the upper tail, while better, reflects the hard-navigation paths where JavaScript boot and client rendering are now the bottleneck&mdash;exactly the area we are targeting next.</p>
+
+
+
+<p class="wp-block-paragraph">Numbers tell the optimization story, but what ultimately matters is the user impact. The video below shows what these changes feel like in practice&mdash;navigating between issues at full speed in a real session:</p>
+
+
+
+<figure class="wp-block-video"><video height="2160" style="aspect-ratio: 2744 / 2160;" width="2744" controls poster="https://github.blog/wp-content/uploads/2026/05/Screenshot-2026-05-13-at-2.35.28-PM.png" src="https://github.blog/wp-content/uploads/2026/05/performance-4k.mp4"></video></figure>
+
+
+
+<h2 class="wp-block-heading" id="h-the-work-ahead">The work ahead</h2>
+
+
+
+<p class="wp-block-paragraph">GitHub Issues is faster today than it has ever been. Across soft navigations, preheated paths, and service-worker-accelerated flows, we have materially changed the distribution of user-perceived latency and moved a much larger share of traffic into the instant bucket.</p>
+
+
+
+<p class="wp-block-paragraph">At the same time, we are not done. Cold starts that rely on SSR are still a real hurdle, especially when client boot and JavaScript execution become the dominant cost after server work is reduced.</p>
+
+
+
+<p class="wp-block-paragraph">The next phase is about moving bigger rocks. We are planning targeted rewrites of parts of our backend stack optimized explicitly for low-latency delivery and are investing in a modern UI delivery layer closer to the edge to reduce round trips and improve response time further.</p>
+
+
+
+<p class="wp-block-paragraph">Performance remains a continuous systems investment, not a one-time project. The architecture is improving, the bottlenecks are changing, and we will keep iterating until fast is the default experience across all navigation paths.</p>
+
+
+
+<div class="wp-block-group post-content-cta has-global-padding is-layout-constrained wp-block-group-is-layout-constrained">
+<p class="wp-block-paragraph"><strong>Check out the <a href="https://docs.github.com/issues/tracking-your-work-with-issues/learning-about-issues/quickstart" target="_blank" rel="noreferrer noopener">Quickstart guide for GitHub Issues &gt;</a></strong></p>
+</div>
+</body></html>
+<p>The post <a href="https://github.blog/engineering/architecture-optimization/from-latency-to-instant-modernizing-github-issues-navigation-performance/">From latency to instant: Modernizing GitHub Issues navigation performance</a> appeared first on <a href="https://github.blog">The GitHub Blog</a>.</p>
+]]></content:encoded>
+					
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">96052</post-id>	</item>
+		<item>
+		<title>How GitHub uses eBPF to improve deployment safety</title>
+		<link>https://github.blog/engineering/infrastructure/how-github-uses-ebpf-to-improve-deployment-safety/</link>
+		
+		<dc:creator><![CDATA[Lawrence Gripper]]></dc:creator>
+		<pubDate>Thu, 16 Apr 2026 16:00:00 +0000</pubDate>
+				<category><![CDATA[Engineering]]></category>
+		<category><![CDATA[Infrastructure]]></category>
+		<category><![CDATA[Deployment]]></category>
+		<category><![CDATA[eBPF]]></category>
+		<category><![CDATA[platform engineering]]></category>
+		<guid isPermaLink="false">https://github.blog/?p=95074</guid>
+
+					<description><![CDATA[<p>Learn how Github uses eBPF to detect and prevent circular dependencies in its deployment tooling. </p>
+<p>The post <a href="https://github.blog/engineering/infrastructure/how-github-uses-ebpf-to-improve-deployment-safety/">How GitHub uses eBPF to improve deployment safety</a> appeared first on <a href="https://github.blog">The GitHub Blog</a>.</p>
+]]></description>
+										<content:encoded><![CDATA[<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN" "http://www.w3.org/TR/REC-html40/loose.dtd">
+<html><body><p class="wp-block-paragraph">Did you know that, at GitHub, we host all of our own source code on <a href="http://github.com">github.com</a>? We do this because we&rsquo;re our own biggest customer&mdash;testing out changes internally before they go to users. However, there&rsquo;s one downside: If github.com were ever to go down, we wouldn&rsquo;t be able to access our own source code.</p>
+
+
+
+<p class="wp-block-paragraph">This is what you&rsquo;d call a very simple circular dependency: to deploy GitHub, we needed GitHub. If GitHub is down, then we wouldn&rsquo;t be able to deploy something to fix it. We mitigate this by maintaining a mirror of our code for fixing forward and built assets for rolling back.</p>
+
+
+
+<p class="wp-block-paragraph">So we&rsquo;re done, right? Problem solved? Nope, there are more circular dependencies to consider. For example, how do you stop a deployment script introducing a circular dependency of its own on an internal service or downloading a binary from GitHub?</p>
+
+
+
+<p class="wp-block-paragraph">When we started to design our new host-based deployment system, we evaluated some new approaches to prevent deployment code from creating circular dependencies. We found that using eBPF, we could selectively monitor and block those calls. In this blog post, we&rsquo;ll take you through our findings and show how you can get started writing your own eBPF programs.</p>
+
+
+
+<h2 class="wp-block-heading" id="h-types-of-circular-dependencies">Types of circular dependencies</h2>
+
+
+
+<p class="wp-block-paragraph">Let&rsquo;s start by looking at the types of circular dependencies through a hypothetical scenario.</p>
+
+
+
+<p class="wp-block-paragraph">Suppose a MySQL outage occurs, which causes GitHub to be unable to serve <code>release</code> data from repositories. To resolve the incident, we need to roll out a configuration change to the stateful MySQL nodes that are impacted. This configuration change is applied by executing a deploy script on each node.</p>
+
+
+
+<p class="wp-block-paragraph">Now, let&rsquo;s look at the different types of circular dependencies that could impact GitHub during this scenario.</p>
+
+
+
+<ol start="1" class="wp-block-list">
+<li><strong>Direct dependency</strong>: The MySQL deploy script attempts to pull the latest release of an&nbsp;open source&nbsp;tool from GitHub. Since GitHub&nbsp;can&rsquo;t&nbsp;serve the release data (due to the outage), the script&nbsp;can&rsquo;t&nbsp;complete.&nbsp;&nbsp;</li>
+</ol>
+
+
+
+<figure class="wp-block-image size-full"><img data-recalc-dims="1" loading="lazy" decoding="async" width="1433" height="194" src="https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.24-PM.png?resize=1433%2C194" alt="Diagram showing a MySQL deploy script fails after attempting to pull the latest release of an&nbsp;open&nbsp;source&nbsp;tool from GitHub." class="wp-image-95085" srcset="https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.24-PM.png?w=1433 1433w, https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.24-PM.png?w=300 300w, https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.24-PM.png?w=768 768w, https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.24-PM.png?w=1024 1024w" sizes="auto, (max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<ol start="2" class="wp-block-list">
+<li><strong>Hidden dependencies</strong>: The MySQL deploy script uses a servicing tool that is already present on the machine&rsquo;s disk. However, when the tool runs, it checks GitHub to see if an update is available. If it&rsquo;s unable to contact GitHub (due to the outage), the script may fail or hang, depending on how the tool handles the error when checking for updates.</li>
+</ol>
+
+
+
+<figure class="wp-block-image size-full"><img data-recalc-dims="1" loading="lazy" decoding="async" width="1439" height="363" src="https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.34-PM.png?resize=1439%2C363" alt="Diagram showing a script failing after being unable to contact GitHub (due to the outage)." class="wp-image-95086" srcset="https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.34-PM.png?w=1439 1439w, https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.34-PM.png?w=300 300w, https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.34-PM.png?w=768 768w, https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.34-PM.png?w=1024 1024w" sizes="auto, (max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<ol start="3" class="wp-block-list">
+<li><strong>Transient dependencies</strong>: The MySQL deploy script calls, via an API, another internal service (for example, a migrations service), which in turn attempts to fetch the latest release of an open source tool from GitHub to use the new binary. The failure propagates back to the deploy script.</li>
+</ol>
+
+
+
+<figure class="wp-block-image size-full"><img data-recalc-dims="1" loading="lazy" decoding="async" width="1450" height="202" src="https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.41-PM.png?resize=1450%2C202" alt="Diagram showing a MySQL deploy script calling, via an API, another internal service, which in turn attempts to fetch the latest release of an open source tool from GitHub to use the new binary. The failure propagates back to the deploy script." class="wp-image-95088" srcset="https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.41-PM.png?w=1450 1450w, https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.41-PM.png?w=300 300w, https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.41-PM.png?w=768 768w, https://github.blog/wp-content/uploads/2026/04/Screenshot-2026-04-06-at-6.36.41-PM.png?w=1024 1024w" sizes="auto, (max-width: 1000px) 100vw, 1000px" /></figure>
+
+
+
+<h2 class="wp-block-heading" id="h-how-do-you-solve-these-circular-dependencies">How do you solve these circular dependencies?</h2>
+
+
+
+<p class="wp-block-paragraph">Until recently, the onus has been on every team who that owns stateful hosts to review their deployment scripts and identify circular dependencies.</p>
+
+
+
+<p class="wp-block-paragraph">In practice, however, many dependencies aren&rsquo;t identified until an incident occurs, which can delay recovery.</p>
+
+
+
+<p class="wp-block-paragraph">The obvious route would be to block access to github.com from the machines to validate that the system can deploy without it. But these hosts are stateful and serve customer traffic even during rolling deploys, drains, or restarts. Blocking github.com entirely would impact their ability to handle production requests.</p>
+
+
+
+<p class="wp-block-paragraph">This is where we started to look at eBPF, which lets you load custom programs into the Linux kernel and hook into core system primitives like networking.</p>
+
+
+
+<p class="wp-block-paragraph">We were particularly interested in the <a href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_CGROUP_SKB/"><code>BPF_PROG_TYPE_CGROUP_SKB</code> program type</a> because it lets you hook network egress from a particular cGroup.</p>
+
+
+
+<p class="wp-block-paragraph">A <a href="https://en.wikipedia.org/wiki/Cgroups">cGroup</a> is a Linux primitive (used heavily by Docker but not limited to it) that enforces resource limits and isolation for sets of processes. You can create a cGroup, configure it, and move processes into it&mdash;no Docker required.</p>
+
+
+
+<p class="wp-block-paragraph">This started to look very promising. Could we create a cGroup, place only the deployment script inside it, and then limit the outbound network access of only that script? It certainly looked possible, so we started to build a proof of concept.</p>
+
+
+
+<h2 class="wp-block-heading" id="h-building-out-per-process-conditional-network-filtering-with-ebpf">Building out per-process conditional network filtering with eBPF</h2>
+
+
+
+<p class="wp-block-paragraph">We started on a proof of concept in <code>go</code> that used the <code><a href="https://github.com/cilium/ebpf">cilium/ebpf</a></code> library.</p>
+
+
+
+<p class="wp-block-paragraph">ebpf-go is a pure-Go library to read, modify, and load eBPF programs and attach them to various hooks in the Linux kernel.</p>
+
+
+
+<p class="wp-block-paragraph">It massively simplifies the process of authoring, building, and running programs that use eBPF. For example, to hook the <a href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_CGROUP_SKB/"><code>BPF_PROG_TYPE_CGROUP_SKB</code> program type</a>, we can do this as follows: &#128071;</p>
+
+
+<div class="wp-block-code-wrapper">
+<pre class="wp-block-code"><code>//go:generate go tool bpf2go -tags linux bpf cgroup_skb.c -- -I../headers 
+
+ 
+
+func main() { 
+
+   // Load pre-compiled programs and maps into the kernel. 
+
+   objs := bpfObjects{} 
+
+   if err := loadBpfObjects(&amp;objs, nil); err != nil { 
+
+       log.Fatalf("loading objects: %v", err) 
+
+   } 
+
+   defer objs.Close() 
+
+ 
+
+   // Link the count_egress_packets program to the cgroup. 
+
+   l, err := link.AttachCgroup(link.CgroupOptions{ 
+
+       Path:    "/sys/fs/cgroup/system.slice", 
+
+       Attach:  ebpf.AttachCGroupInetEgress, 
+
+       Program: objs.CountEgressPackets, 
+
+   }) 
+
+   if err != nil { 
+
+       log.Fatal(err) 
+
+   } 
+
+   defer l.Close() 
+
+ 
+
+   log.Println("Counting packets...") 
+
+ 
+
+   // Read loop reporting the total amount of times the kernel 
+
+   // function was entered, once per second. 
+
+   ticker := time.NewTicker(1 * time.Second) 
+
+   defer ticker.Stop() 
+
+ 
+
+   for range ticker.C { 
+
+       var value uint64 
+
+       if err := objs.PktCount.Lookup(uint32(0), &amp;value); err != nil { 
+
+           log.Fatalf("reading map: %v", err) 
+
+       } 
+
+       log.Printf("number of packets: %d\n", value) 
+
+   } 
+
+} </code></pre>
+<clipboard-copy aria-label="Copy" class="code-copy-btn" data-copy-feedback="Copied!" value='//go:generate go tool bpf2go -tags linux bpf cgroup_skb.c -- -I../headers 
+
+ 
+
+func main() { 
+
+   // Load pre-compiled programs and maps into the kernel. 
+
+   objs := bpfObjects{} 
+
+   if err := loadBpfObjects(&amp;objs, nil); err != nil { 
+
+       log.Fatalf("loading objects: %v", err) 
+
+   } 
+
+   defer objs.Close() 
+
+ 
+
+   // Link the count_egress_packets program to the cgroup. 
+
+   l, err := link.AttachCgroup(link.CgroupOptions{ 
+
+       Path:    "/sys/fs/cgroup/system.slice", 
+
+       Attach:  ebpf.AttachCGroupInetEgress, 
+
+       Program: objs.CountEgressPackets, 
+
+   }) 
+
+   if err != nil { 
+
+       log.Fatal(err) 
+
+   } 
+
+   defer l.Close() 
+
+ 
+
+   log.Println("Counting packets...") 
+
+ 
+
+   // Read loop reporting the total amount of times the kernel 
+
+   // function was entered, once per second. 
+
+   ticker := time.NewTicker(1 * time.Second) 
+
+   defer ticker.Stop() 
+
+ 
+
+   for range ticker.C { 
+
+       var value uint64 
+
+       if err := objs.PktCount.Lookup(uint32(0), &amp;value); err != nil { 
+
+           log.Fatalf("reading map: %v", err) 
+
+       } 
+
+       log.Printf("number of packets: %d\n", value) 
+
+   } 
+
+}' tabindex="0" role="button"><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-copy js-clipboard-copy-icon"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"></path><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"></path></svg><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-check js-clipboard-check-icon"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg></clipboard-copy></div>
+
+
+<p class="wp-block-paragraph">With the eBPF program:</p>
+
+
+<div class="wp-block-code-wrapper">
+<pre class="wp-block-code"><code>//go:build ignore 
+
+ 
+
+#include "common.h" 
+
+ 
+
+char __license[] SEC("license") = "Dual MIT/GPL"; 
+
+ 
+
+struct { 
+
+   __uint(type, BPF_MAP_TYPE_ARRAY); 
+
+   __type(key, u32); 
+
+   __type(value, u64); 
+
+   __uint(max_entries, 1); 
+
+} pkt_count SEC(".maps"); 
+
+ 
+
+SEC("cgroup_skb/egress") 
+
+int count_egress_packets(struct __sk_buff *skb) { 
+
+   u32 key      = 0; 
+
+   u64 init_val = 1; 
+
+ 
+
+   u64 *count = bpf_map_lookup_elem(&amp;pkt_count, &amp;key); 
+
+   if (!count) { 
+
+       bpf_map_update_elem(&amp;pkt_count, &amp;key, &amp;init_val, BPF_ANY); 
+
+       return 1; 
+
+   } 
+
+   __sync_fetch_and_add(count, 1); 
+
+ 
+
+   return 1; 
+
+} </code></pre>
+<clipboard-copy aria-label="Copy" class="code-copy-btn" data-copy-feedback="Copied!" value='//go:build ignore 
+
+ 
+
+#include "common.h" 
+
+ 
+
+char __license[] SEC("license") = "Dual MIT/GPL"; 
+
+ 
+
+struct { 
+
+   __uint(type, BPF_MAP_TYPE_ARRAY); 
+
+   __type(key, u32); 
+
+   __type(value, u64); 
+
+   __uint(max_entries, 1); 
+
+} pkt_count SEC(".maps"); 
+
+ 
+
+SEC("cgroup_skb/egress") 
+
+int count_egress_packets(struct __sk_buff *skb) { 
+
+   u32 key      = 0; 
+
+   u64 init_val = 1; 
+
+ 
+
+   u64 *count = bpf_map_lookup_elem(&amp;pkt_count, &amp;key); 
+
+   if (!count) { 
+
+       bpf_map_update_elem(&amp;pkt_count, &amp;key, &amp;init_val, BPF_ANY); 
+
+       return 1; 
+
+   } 
+
+   __sync_fetch_and_add(count, 1); 
+
+ 
+
+   return 1; 
+
+}' tabindex="0" role="button"><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-copy js-clipboard-copy-icon"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"></path><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"></path></svg><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-check js-clipboard-check-icon"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg></clipboard-copy></div>
+
+
+<p class="wp-block-paragraph">The <code>//go:generate</code> line handles compiling the eBPF C code and auto-generating the <code>bpfObjects</code> struct, which allows us to attach and interact with the program. This means a simple <code>go build</code> is all you need. &#129395;</p>
+
+
+
+<p class="wp-block-paragraph">(<code>cilium/ebpf</code> has a great set of examples to get started. <a href="https://github.com/cilium/ebpf/tree/main/examples/cgroup_skb">Review the full code from above</a>).</p>
+
+
+
+<p class="wp-block-paragraph">There was still a missing piece though: <code>CGROUP_SKB</code> operates on IP addresses. Given the breadth of GitHub&rsquo;s systems and rate of change, keeping an up-to-date block IP list would be very hard.</p>
+
+
+
+<p class="wp-block-paragraph">Could we use more eBPF to create a DNS-based blocked list? Yes, it turns out we could.</p>
+
+
+
+<p class="wp-block-paragraph">An eBPF <a href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_CGROUP_SOCK_ADDR/">program type of <code>BPF_PROG_TYPE_CGROUP_SOCK_ADDR</code></a> allows you to hook syscalls to create sockets <strong>and change the destination IP</strong>.</p>
+
+
+
+<p class="wp-block-paragraph">Here is a simplified example where we rewrite any <code>connect4</code> syscall targeting DNS (Port 53) to <code>localhost:53</code>.</p>
+
+
+<div class="wp-block-code-wrapper">
+<pre class="wp-block-code"><code>cgroupLink, err := link.AttachCgroup(link.CgroupOptions{ 
+
+       Path:    cgroup.Name(), 
+
+       Attach:  ebpf.AttachCGroupInet4Connect, 
+
+       Program: obj.Connect4, 
+
+   }) 
+
+   if err != nil { 
+
+       return nil, fmt.Errorf("attaching eBPF program Connect4 to cgroup: %w", err) 
+
+   } </code></pre>
+<clipboard-copy aria-label="Copy" class="code-copy-btn" data-copy-feedback="Copied!" value='cgroupLink, err := link.AttachCgroup(link.CgroupOptions{ 
+
+       Path:    cgroup.Name(), 
+
+       Attach:  ebpf.AttachCGroupInet4Connect, 
+
+       Program: obj.Connect4, 
+
+   }) 
+
+   if err != nil { 
+
+       return nil, fmt.Errorf("attaching eBPF program Connect4 to cgroup: %w", err) 
+
+   }' tabindex="0" role="button"><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-copy js-clipboard-copy-icon"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"></path><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"></path></svg><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-check js-clipboard-check-icon"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg></clipboard-copy></div>
+
+<div class="wp-block-code-wrapper">
+<pre class="wp-block-code"><code>/* This is the hexadecimal representation of 127.0.0.1 address */ 
+
+const __u32 ADDRESS_LOCALHOST_NETBYTEORDER = bpf_htonl(0x7f000001); 
+
+ 
+
+SEC("cgroup/connect4") 
+
+int connect4(struct bpf_sock_addr *ctx) { 
+
+ __be32 original_ip = ctx-&gt;user_ip4; 
+
+ __u16 original_port = bpf_ntohs(ctx-&gt;user_port); 
+
+ 
+
+ if (ctx-&gt;user_port == bpf_htons(53)) { 
+
+   /* For DNS Query (*:53) rewire service to backend 
+
+    * 127.0.0.1:const_dns_proxy_port */ 
+
+   ctx-&gt;user_ip4 = const_mitm_proxy_address; 
+
+   ctx-&gt;user_port = bpf_htons(const_dns_proxy_port); 
+
+ } 
+
+ 
+
+ return 1; 
+
+} </code></pre>
+<clipboard-copy aria-label="Copy" class="code-copy-btn" data-copy-feedback="Copied!" value='/* This is the hexadecimal representation of 127.0.0.1 address */ 
+
+const __u32 ADDRESS_LOCALHOST_NETBYTEORDER = bpf_htonl(0x7f000001); 
+
+ 
+
+SEC("cgroup/connect4") 
+
+int connect4(struct bpf_sock_addr *ctx) { 
+
+ __be32 original_ip = ctx-&gt;user_ip4; 
+
+ __u16 original_port = bpf_ntohs(ctx-&gt;user_port); 
+
+ 
+
+ if (ctx-&gt;user_port == bpf_htons(53)) { 
+
+   /* For DNS Query (*:53) rewire service to backend 
+
+    * 127.0.0.1:const_dns_proxy_port */ 
+
+   ctx-&gt;user_ip4 = const_mitm_proxy_address; 
+
+   ctx-&gt;user_port = bpf_htons(const_dns_proxy_port); 
+
+ } 
+
+ 
+
+ return 1; 
+
+}' tabindex="0" role="button"><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-copy js-clipboard-copy-icon"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"></path><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"></path></svg><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-check js-clipboard-check-icon"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg></clipboard-copy></div>
+
+
+<p class="wp-block-paragraph">We used this to intercept DNS queries from the cGroup and forward them to a userspace DNS proxy we run.</p>
+
+
+
+<p class="wp-block-paragraph">Now, any DNS queries initiated by the deployment script are routed through our DNS proxy. Our proxy evaluates each requested domain against our block list and uses <a href="https://docs.ebpf.io/linux/concepts/maps/">eBPF Maps</a> to communicate with the <code>CGROUP_SKB</code> program, allowing or denying the request accordingly.</p>
+
+
+
+<p class="wp-block-paragraph">If you&rsquo;d like to dig into the code, here&rsquo;s <a href="https://github.com/lawrencegripper/ebpf-cgroup-firewall/">an early proof of concept</a> we put together. Our current implementation has progressed since then, but this should serve as a good intro.</p>
+
+
+
+<p class="wp-block-paragraph">Like any fun project, the deeper we got, the more we realized we could do.</p>
+
+
+
+<p class="wp-block-paragraph">For example, could we correlate blocked DNS requests back to the specific command or process that triggered them, so teams could more easily debug and fix issues? Yes, we can!</p>
+
+
+
+<p class="wp-block-paragraph">Inside the <a href="https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_CGROUP_SKB/"><code>BPF_PROG_TYPE_CGROUP_SKB</code> program type</a>, we have <a href="https://docs.ebpf.io/linux/program-context/__sk_buff/">the <code>skb_buff</code></a> from which we can pull the <a href="https://beta.computer-networking.info/syllabus/default/protocols/dns.html">DNS transaction ID</a> and also <a href="https://docs.ebpf.io/linux/helper-function/bpf_get_current_pid_tgid/">capture the Process ID</a> (PID) that initiated the request. We place this information into another eBPF Map tracking <code>DNS Transaction ID -&gt; Process ID</code>.</p>
+
+
+
+<p class="wp-block-paragraph">Here is a simplified version of the eBPF code (see this <a href="https://github.com/lawrencegripper/ebpf-cgroup-firewall/blob/main/pkg/ebpf/bpf.c#L338-L360">PoC code</a> for full example):</p>
+
+
+<div class="wp-block-code-wrapper">
+<pre class="wp-block-code"><code>  __u32 pid = bpf_get_current_pid_tgid() &gt;&gt; 32; 
+
+     __u16 skb_read_offset = sizeof(struct iphdr) + sizeof(struct udphdr); 
+
+     __u16 dns_transaction_id = 
+
+         get_transaction_id_from_dns_header(skb, skb_read_offset); 
+
+ 
+
+     if (pid &amp;&amp; dns_transaction_id != 0) { 
+
+       bpf_map_update_elem(&amp;dns_transaction_id_to_pid, &amp;dns_transaction_id, 
+
+                           pid, BPF_ANY); 
+
+     } </code></pre>
+<clipboard-copy aria-label="Copy" class="code-copy-btn" data-copy-feedback="Copied!" value="__u32 pid = bpf_get_current_pid_tgid() &gt;&gt; 32; 
+
+     __u16 skb_read_offset = sizeof(struct iphdr) + sizeof(struct udphdr); 
+
+     __u16 dns_transaction_id = 
+
+         get_transaction_id_from_dns_header(skb, skb_read_offset); 
+
+ 
+
+     if (pid &amp;&amp; dns_transaction_id != 0) { 
+
+       bpf_map_update_elem(&amp;dns_transaction_id_to_pid, &amp;dns_transaction_id, 
+
+                           pid, BPF_ANY); 
+
+     }" tabindex="0" role="button"><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-copy js-clipboard-copy-icon"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"></path><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"></path></svg><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-check js-clipboard-check-icon"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg></clipboard-copy></div>
+
+
+<p class="wp-block-paragraph">As we&rsquo;re redirecting all DNS calls to our userspace DNS proxy, we can look at the transaction ID of each request, find the domain being resolved, and lookup in the eBPF Map to see which process made the request. By reading <code>/proc/{PID}/cmdline</code>, we can even extract the full command line that triggered the request.</p>
+
+
+
+<p class="wp-block-paragraph">Then we can output a log line with all the information:</p>
+
+
+<div class="wp-block-code-wrapper">
+<pre class="wp-block-code"><code>&gt; WARN DNS BLOCKED reason=FromDNSRequest blocked=true blockedAt=dns domain=github.com. pid=266767 cmd="curl github.com " firewallMethod=blocklist</code></pre>
+<clipboard-copy aria-label="Copy" class="code-copy-btn" data-copy-feedback="Copied!" value='&gt; WARN DNS BLOCKED reason=FromDNSRequest blocked=true blockedAt=dns domain=github.com. pid=266767 cmd="curl github.com " firewallMethod=blocklist' tabindex="0" role="button"><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-copy js-clipboard-copy-icon"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"></path><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"></path></svg><svg aria-hidden="true" height="16" viewbox="0 0 16 16" version="1.1" width="16" class="octicon octicon-check js-clipboard-check-icon"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"></path></svg></clipboard-copy></div>
+
+
+<p class="wp-block-paragraph">With that, we&rsquo;re done.</p>
+
+
+
+<p class="wp-block-paragraph">We can now:</p>
+
+
+
+<ul class="wp-block-list">
+<li>Conditionally block domains that would cause circular dependencies from deployment scripts.</li>
+
+
+
+<li>Inform the owning team which command triggered the blocked request.</li>
+
+
+
+<li>Provide an audit list of all domains contacted during a deployment.</li>
+
+
+
+<li>Use the cGroups to enforce CPU and memory limits on deploy scripts, preventing runaway resource usage from impacting workloads.</li>
+</ul>
+
+
+
+<h2 class="wp-block-heading" id="h-what-s-next">What&rsquo;s next?</h2>
+
+
+
+<p class="wp-block-paragraph">Our new circular dependency detection process is live after a six-month rollout.</p>
+
+
+
+<p class="wp-block-paragraph">Now, if a team accidentally adds a problematic dependency, or if an existing binary tool we use takes a new dependency, the tooling will detect that problem and flag it to the team.</p>
+
+
+
+<p class="wp-block-paragraph">The net result is a more stable GitHub and faster mean time to recovery during incidents (due to the removal of these circular dependencies).</p>
+
+
+
+<p class="wp-block-paragraph">Are there ways for circular dependencies to still trip things up? You bet&mdash;and we&rsquo;ll look to improve the tool as we discover them.</p>
+
+
+
+<h2 class="wp-block-heading" id="h-want-to-dive-in">Want to dive in?</h2>
+
+
+
+<p class="wp-block-paragraph">Has this piqued your interest in what you might be able to do with eBPF?</p>
+
+
+
+<p class="wp-block-paragraph">Get started by having a look through the examples in <a href="https://github.com/cilium/ebpf/tree/main/examples">cilium/ebpf</a> and the great documentation on the <a href="http://docs.ebpf.io">docs.ebpf.io</a> site.</p>
+
+
+
+<p class="wp-block-paragraph">If you&rsquo;re not quite ready to start writing your own eBPF tools, try open source tools powered by eBPF, like <a href="https://bpftrace.org/tutorial-one-liners#lesson-3-file-opens">bpftrace for deep tracing</a> or <a href="https://github.com/mozillazg/ptcpdump">ptcpdump to get TCP dumps</a> with container-level metadata.</p>
+</body></html>
+<p>The post <a href="https://github.blog/engineering/infrastructure/how-github-uses-ebpf-to-improve-deployment-safety/">How GitHub uses eBPF to improve deployment safety</a> appeared first on <a href="https://github.blog">The GitHub Blog</a>.</p>
+]]></content:encoded>
+					
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">95074</post-id>	</item>
+		
+	</channel>
+</rss>

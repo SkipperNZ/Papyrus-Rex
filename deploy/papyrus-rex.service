@@ -1,0 +1,18 @@
+[Unit]
+Description=Papyrus Rex: single monitoring run (fetch, judge, summarize, post)
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=prex
+Group=prex
+ExecStart=/usr/bin/docker run --rm \
+    --env-file /etc/papyrus-rex.env \
+    -v /var/lib/papyrus-rex/data:/data \
+    -v /opt/papyrus-rex/config:/app/config:ro \
+    papyrus-rex:latest run-once
+
+[Install]
+WantedBy=multi-user.target

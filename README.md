@@ -1,2 +1,87 @@
-# Papyrus-Rex
-Telegram-бот для автоматического мониторинга научных публикаций. Бот отслеживает новые статьи по заданным темам на платформах Hugging Face, arXiv и других ресурях, генерирует краткие саммари статей и автоматически публикует их в Telegram с прямыми ссылками на первоисточники.
+# Papyrus Rex
+
+Сервис мониторинга новых статей и материалов по заданным темам с постингом
+суммаризаций в Telegram-каналы. Multi-tenant: несколько тем, у каждой свой
+набор источников, свои критерии релевантности и свой канал.
+
+Полное архитектурное описание — в [ARCHITECTURE.md](ARCHITECTURE.md).
+Исходная спека проекта (для Claude Code) — в [PLAN.md](PLAN.md).
+
+## Возможности
+
+- **Источники**: arXiv, Hugging Face Daily Papers, Hacker News, RSS/Atom-блоги.
+- **Дедупликация**: одна и та же статья из нескольких источников схлопывается
+  в одну запись, сигналы (upvotes/points) мержатся.
+- **Релевантность**: бесплатный keyword-префильтр → LLM-судья (строгая JSON-оценка
+  0-10 с обоснованием).
+- **Суммаризация**: TL;DR + "почему релевантно", на языке темы.
+- **Доставка в Telegram**: `stream` (постим сразу) или `digest` (раз в день,
+  топ-N с полной выжимкой + хвост остальных ссылками).
+- Идемпотентность на всех уровнях, изоляция ошибок (один упавший источник/статья
+  не валит прогон), throttle без внешнего планировщика.
+
+## Быстрый старт
+
+```bash
+uv sync
+cp .env.example .env        # заполнить секреты (см. ниже)
+```
+
+### 1. Настроить `.env`
+
+| Переменная | Обязательна | Описание |
+|---|---|---|
+| `DB_PATH` | нет (дефолт `prex.db`) | путь к SQLite-базе |
+| `TELEGRAM_BOT_TOKEN` | для постинга | токен бота от @BotFather |
+| `LLM_API_KEY` | для judge/summarize | ключ провайдера (например, OpenRouter) |
+| `LLM_BASE_URL` | нет | кастомный endpoint (для OpenRouter/Ollama/self-host) |
+| `LLM_JUDGE_MODEL`, `LLM_SUMMARY_MODEL` | нет | строка модели litellm |
+| `LLM_CALL_BUDGET` | нет (дефолт 300) | лимит LLM-вызовов за один прогон |
+| `HEALTHCHECK_URL` | нет | пинг healthchecks.io в конце `run-once` |
+| `DEDUP_FUZZY_ENABLED` | нет (дефолт `false`) | доп. ветка дедупа по схожести заголовков |
+
+### 2. Настроить тему в `config/topics.yaml`
+
+Один пример темы уже есть (`aicr`). Для новой темы — скопировать блок,
+поменять `id`, `description` (это главный рычаг качества судьи), `keywords`,
+источники, `telegram_chat_id`. Подробности всех полей — в
+[PLAN.md §8](PLAN.md#8-конфигурация) и [ARCHITECTURE.md](ARCHITECTURE.md#конфигурация).
+
+### 3. Подключить Telegram-бота
+
+1. Создать бота через **@BotFather**, получить токен.
+2. Добавить бота **администратором** в канал темы.
+3. Узнать `chat_id` канала, вписать в `telegram_chat_id` темы.
+4. Проверить: `uv run prex test-post --topic <id>`.
+
+### 4. Запустить
+
+```bash
+uv run prex run-once --dry-run          # первый прогон: бэкфилл N дней, без постинга
+uv run prex run-once --topic <id>       # прогнать одну тему по-настоящему
+uv run prex digest --topic <id>         # собрать и отправить дайджест (mode: digest)
+uv run prex stats --days 7              # счётчики по статусам
+```
+
+## CLI
+
+| Команда | Описание |
+|---|---|
+| `prex run-once [--topic X] [--dry-run]` | один прогон: fetch → dedup → prefilter → judge → (stream) post |
+| `prex digest [--topic X]` | собрать и отправить дайджест (без `--topic` — все темы с `mode: digest`) |
+| `prex stats [--topic X] [--days N]` | счётчики item'ов по статусам за последние N дней |
+| `prex test-post --topic X` | тестовое сообщение в канал темы |
+
+## Разработка
+
+```bash
+uv run pytest -q                                          # тесты (без сети, на фикстурах)
+uv run ruff check src tests && uv run ruff format --check src tests   # линт
+```
+
+Конвенции для разработки — в [CLAUDE.md](CLAUDE.md).
+
+## Деплой
+
+Proxmox LXC (Ubuntu 24.04) + Docker + systemd-таймеры. Пошаговая инструкция —
+в [deploy/install.md](deploy/install.md).

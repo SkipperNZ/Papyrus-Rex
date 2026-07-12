@@ -1,0 +1,9 @@
+[Unit]
+Description=Run Papyrus Rex digest daily at 10:05 (после конца тихих часов)
+
+[Timer]
+OnCalendar=*-*-* 10:05
+Persistent=true
+
+[Install]
+WantedBy=timers.target

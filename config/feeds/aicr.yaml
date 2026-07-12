@@ -1,0 +1,23 @@
+# Стартовый список фидов для темы aicr (§5.4). URL проверены живым запросом
+# на момент реализации M1 (2026-07). Greptile, Cursor и Anthropic engineering
+# не имеют RSS/Atom-фида вообще (проверено) — в v1 сознательно пропущены,
+# добавить можно будет только через отдельный HTML-скрапер.
+feeds:
+  - name: github_engineering
+    url: https://github.blog/engineering/feed/
+  - name: sourcegraph
+    url: https://sourcegraph.com/blog/feed.rss
+  - name: jetbrains
+    url: https://blog.jetbrains.com/feed/
+  - name: qodo
+    url: https://www.qodo.ai/blog/feed/
+  - name: coderabbit
+    url: https://www.coderabbit.ai/feed
+  - name: google_research
+    url: https://research.google/blog/rss/
+  - name: meta_engineering
+    url: https://engineering.fb.com/feed/
+  - name: huggingface_blog
+    url: https://huggingface.co/blog/feed.xml
+  - name: simon_willison
+    url: https://simonwillison.net/atom/everything/

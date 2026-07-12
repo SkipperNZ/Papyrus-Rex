@@ -1,0 +1,98 @@
+"""arXiv source (§5.1): http://export.arxiv.org/api/query, Atom, feedparser."""
+
+from __future__ import annotations
+
+import asyncio
+import re
+from datetime import UTC, datetime
+
+import feedparser
+import httpx
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+from papyrus_rex.models import RawItem
+from papyrus_rex.sources.base import BaseSource, FetchResult, SourceState, register
+
+ARXIV_API_URL = "https://export.arxiv.org/api/query"
+PAGE_SIZE = 100
+RATE_LIMIT_SECONDS = 3.0
+REQUEST_TIMEOUT = 30.0
+USER_AGENT = "papyrus-rex/0.1"
+
+_VERSION_SUFFIX_RE = re.compile(r"v\d+$")
+
+
+def strip_version(arxiv_id: str) -> str:
+    return _VERSION_SUFFIX_RE.sub("", arxiv_id)
+
+
+@register
+class ArxivSource(BaseSource):
+    name = "arxiv"
+
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=1, max=10),
+        reraise=True,
+    )
+    async def _fetch_page(self, client: httpx.AsyncClient, query: str, start: int) -> str:
+        params = {
+            "search_query": query,
+            "sortBy": "submittedDate",
+            "sortOrder": "descending",
+            "start": start,
+            "max_results": PAGE_SIZE,
+        }
+        resp = await client.get(
+            ARXIV_API_URL,
+            params=params,
+            timeout=REQUEST_TIMEOUT,
+            headers={"User-Agent": USER_AGENT},
+        )
+        resp.raise_for_status()
+        return resp.text
+
+    async def fetch(self, since: datetime, state: SourceState) -> FetchResult:
+        query = self.cfg["query"]
+        items: list[RawItem] = []
+        start = 0
+
+        async with httpx.AsyncClient() as client:
+            while True:
+                xml = await self._fetch_page(client, query, start)
+                entries = feedparser.parse(xml).entries
+                if not entries:
+                    break
+
+                reached_since = False
+                for entry in entries:
+                    published_at = _entry_published_at(entry)
+                    if published_at < since:
+                        reached_since = True
+                        break
+                    items.append(_to_raw_item(self.name, entry, published_at))
+
+                if reached_since or len(entries) < PAGE_SIZE:
+                    break
+                start += PAGE_SIZE
+                await asyncio.sleep(RATE_LIMIT_SECONDS)
+
+        return FetchResult(items=items, cursor=None)
+
+
+def _entry_published_at(entry) -> datetime:
+    return datetime(*entry.published_parsed[:6], tzinfo=UTC)
+
+
+def _to_raw_item(source_name: str, entry, published_at: datetime) -> RawItem:
+    external_id = strip_version(entry.id.rsplit("/", 1)[-1])
+    categories = [tag["term"] for tag in entry.get("tags", [])]
+    return RawItem(
+        source=source_name,
+        external_id=external_id,
+        url=entry.link,
+        title=" ".join(entry.title.split()),
+        abstract=entry.get("summary"),
+        published_at=published_at,
+        extra={"categories": categories},
+    )

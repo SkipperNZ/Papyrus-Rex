@@ -1,0 +1,747 @@
+[
+  {
+    "paper": {
+      "id": "2606.30534",
+      "authors": [
+        {
+          "_id": "6a4334fd763f63ca3757e917",
+          "user": {
+            "_id": "68c429ef60f075cc46cc9cff",
+            "avatarUrl": "/avatars/21d277a1b46eabc967121a111e270cdd.svg",
+            "isPro": false,
+            "fullname": "yh-wang",
+            "user": "yh-wang",
+            "type": "user",
+            "name": "yh-wang"
+          },
+          "name": "Yihao Wang",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-01T09:49:27.650Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e918",
+          "user": {
+            "_id": "668f5478b3991ac0c3fc9c2f",
+            "avatarUrl": "/avatars/a775853d3b88e7b1c8494ca837b5495c.svg",
+            "isPro": false,
+            "fullname": "yuhengji",
+            "user": "yuheng2000",
+            "type": "user",
+            "name": "yuheng2000"
+          },
+          "name": "Yuheng Ji",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-01T09:49:25.392Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e919",
+          "user": {
+            "_id": "668fa476cbcaf7ab0e4c58b3",
+            "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/668fa476cbcaf7ab0e4c58b3/F5Jj-nPCjU6uxZyfkY3qw.jpeg",
+            "isPro": false,
+            "fullname": "Mingyu Cao",
+            "user": "cmyopu",
+            "type": "user",
+            "name": "cmyopu"
+          },
+          "name": "Mingyu Cao",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-01T08:47:12.327Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e91a",
+          "user": {
+            "_id": "671fa0de0a34a05602094909",
+            "avatarUrl": "/avatars/e35890e1f71a8c3f4e33b35a027e180a.svg",
+            "isPro": false,
+            "fullname": "Yanqing Shen",
+            "user": "syq1105",
+            "type": "user",
+            "name": "syq1105"
+          },
+          "name": "Yanqing Shen",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-01T08:47:16.531Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e91b",
+          "name": "Runze Xiao",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e91c",
+          "user": {
+            "_id": "67ecd5dc6b33c72fba1fc70f",
+            "avatarUrl": "/avatars/27ff8fb1534f1d277ae03e8adc64ffba.svg",
+            "isPro": false,
+            "fullname": "huaihai lyu",
+            "user": "HuaihaiLyu",
+            "type": "user",
+            "name": "HuaihaiLyu"
+          },
+          "name": "Huaihai Lyu",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-01T08:47:10.262Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e91d",
+          "user": {
+            "_id": "643613fdaaef013d1af18717",
+            "avatarUrl": "/avatars/b4689886eaf2103d8e92f90ea5e5bc5e.svg",
+            "isPro": false,
+            "fullname": "Senwei Xie",
+            "user": "jsw19",
+            "type": "user",
+            "name": "jsw19"
+          },
+          "name": "Senwei Xie",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-01T09:49:51.559Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e91e",
+          "name": "Euan Liu",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e91f",
+          "name": "Klara Tian",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e920",
+          "name": "Tianfeng Long",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e921",
+          "name": "Yichi Zhang",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e922",
+          "name": "Zhengliang Cai",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e923",
+          "name": "Ruike Chen",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e924",
+          "name": "Jifan Zhao",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e925",
+          "name": "Ruochuan Shi",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e926",
+          "user": {
+            "_id": "65fce52cb6fa00949682d41b",
+            "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/65fce52cb6fa00949682d41b/RZ6J1Ovix-jJW9KSiWcEk.jpeg",
+            "isPro": false,
+            "fullname": "Zihan Tang",
+            "user": "tzh21",
+            "type": "user",
+            "name": "tzh21"
+          },
+          "name": "Zihan Tang",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-01T08:47:14.193Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e927",
+          "name": "Jing Lyu",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e928",
+          "name": "Wenxing Tan",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e929",
+          "name": "Ningbo Zhang",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e92a",
+          "name": "Yangtao Hu",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e92b",
+          "name": "Yuming Gao",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e92c",
+          "name": "Xiansheng Chen",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e92d",
+          "name": "Junkai Zhao",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e92e",
+          "name": "Congsheng Xu",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e92f",
+          "name": "Boan Zhu",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e930",
+          "user": {
+            "_id": "65b73db92524ac36e784279f",
+            "avatarUrl": "/avatars/c747a5748c374d95b500952be9391d1a.svg",
+            "isPro": false,
+            "fullname": "Ziqi Wang",
+            "user": "BubbleQ",
+            "type": "user",
+            "name": "BubbleQ"
+          },
+          "name": "Ziqi Wang",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-05T21:15:51.087Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e931",
+          "user": {
+            "_id": "65f93bd1ee1763d31aed98c4",
+            "avatarUrl": "/avatars/deae9a1a87f92e249f24e99d2fae29c9.svg",
+            "isPro": false,
+            "fullname": "Yupu Feng",
+            "user": "ypfeng",
+            "type": "user",
+            "name": "ypfeng"
+          },
+          "name": "Yupu Feng",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-05T21:15:53.018Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e932",
+          "name": "Qiongqiong Zhang",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e933",
+          "name": "Yingli Zhao",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e934",
+          "name": "Yulong Ao",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e935",
+          "name": "Shaoxuan Xie",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e936",
+          "name": "You Liu",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e937",
+          "name": "Guocai Yao",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e938",
+          "name": "Leiduo Zhang",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e939",
+          "name": "Xiaodan Liu",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e93a",
+          "name": "Yunyan Zhang",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e93b",
+          "name": "Yance Jiao",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e93c",
+          "name": "Xinyan Yang",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e93d",
+          "name": "Jiaxing Wei",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e93e",
+          "name": "Xu Liu",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e93f",
+          "name": "Tengfei Pan",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e940",
+          "name": "Shaokai Nie",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e941",
+          "name": "Chunlei Men",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e942",
+          "name": "Sen Cui",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e943",
+          "name": "Xiaojie Jin",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e944",
+          "name": "Hongyang Li",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e945",
+          "name": "Jianlan Luo",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e946",
+          "name": "Yao Mu",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e947",
+          "name": "Yunchao Wei",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e948",
+          "name": "Jun Yan",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e949",
+          "name": "Hang Zhao",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e94a",
+          "name": "Xiaolong Zheng",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e94b",
+          "name": "Jiaming Li",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e94c",
+          "name": "Yonghua Lin",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e94d",
+          "name": "Tiejun Huang",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e94e",
+          "name": "Zhongyuan Wang",
+          "hidden": false
+        },
+        {
+          "_id": "6a4334fd763f63ca3757e94f",
+          "name": "Pengwei Wang",
+          "hidden": false
+        }
+      ],
+      "mediaUrls": [
+        "https://cdn-uploads.huggingface.co/production/uploads/68c429ef60f075cc46cc9cff/ceZCPH1jShoRORZCEPALp.mp4"
+      ],
+      "publishedAt": "2026-06-29T00:00:00.000Z",
+      "submittedOnDailyAt": "2026-07-01T00:00:00.000Z",
+      "title": "Orca: The World is in Your Mind",
+      "submittedOnDailyBy": {
+        "_id": "68c429ef60f075cc46cc9cff",
+        "avatarUrl": "/avatars/21d277a1b46eabc967121a111e270cdd.svg",
+        "isPro": false,
+        "fullname": "yh-wang",
+        "user": "yh-wang",
+        "type": "user",
+        "name": "yh-wang"
+      },
+      "summary": "We introduce Orca, an initial instantiation of a general world foundation model. Orca learns a unified world latent space from multimodal world signals and exposes it through multimodal readout interfaces. Rather than optimizing isolated next-token, next-frame, or next-action prediction, we are centered on Next-State-Prediction modeling, offering a unified state-transition modeling route toward understanding, predicting, and acting upon the world. Orca learns through two complementary paradigms: unconscious learning captures dense natural state transitions from continuous videos, and conscious learning models sparse meaningful state transitions by language-described events and VQA supervision. For pre-training, we construct a large-scale world-learning inventory data, including 125K hours of video data and 160M event annotations. After pre-training, Orca learns a unified world latent space. To examine whether the learned latent supports downstream, we evaluate it by three representative downstream readouts: text generation, image prediction, and embodied action generation. Orca's backbone is frozen, and only the lightweight modality-specific decoders are trainable. Experiments show the scalability of the proposed paradigm and verify that stronger world latent enables stronger downstream readouts. Orca outperforms similar-sized specialized baselines. These results show that Orca, as a general world foundation model, presents a promising approach to understanding, predicting, and acting upon the world. Finally, we discuss the current limitations, aiming to provide useful insights and inspiration for the community.",
+      "upvotes": 233,
+      "discussionId": "6a4334fd763f63ca3757e950",
+      "projectPage": "https://orca-wm.github.io/",
+      "ai_summary": "Orca establishes a unified world latent space through next-state-prediction modeling using multimodal data and demonstrates superior performance in downstream tasks compared to specialized baselines.",
+      "ai_keywords": [
+        "world foundation model",
+        "world latent space",
+        "multimodal readout interfaces",
+        "next-state-prediction modeling",
+        "unconscious learning",
+        "conscious learning",
+        "world-learning inventory data",
+        "embodied action generation",
+        "downstream readouts",
+        "modality-specific decoders"
+      ],
+      "ai_summary_model": "Qwen/Qwen2.5-Coder-32B-Instruct"
+    },
+    "publishedAt": "2026-06-28T20:00:00.000Z",
+    "title": "Orca: The World is in Your Mind",
+    "summary": "We introduce Orca, an initial instantiation of a general world foundation model. Orca learns a unified world latent space from multimodal world signals and exposes it through multimodal readout interfaces. Rather than optimizing isolated next-token, next-frame, or next-action prediction, we are centered on Next-State-Prediction modeling, offering a unified state-transition modeling route toward understanding, predicting, and acting upon the world. Orca learns through two complementary paradigms: unconscious learning captures dense natural state transitions from continuous videos, and conscious learning models sparse meaningful state transitions by language-described events and VQA supervision. For pre-training, we construct a large-scale world-learning inventory data, including 125K hours of video data and 160M event annotations. After pre-training, Orca learns a unified world latent space. To examine whether the learned latent supports downstream, we evaluate it by three representative downstream readouts: text generation, image prediction, and embodied action generation. Orca's backbone is frozen, and only the lightweight modality-specific decoders are trainable. Experiments show the scalability of the proposed paradigm and verify that stronger world latent enables stronger downstream readouts. Orca outperforms similar-sized specialized baselines. These results show that Orca, as a general world foundation model, presents a promising approach to understanding, predicting, and acting upon the world. Finally, we discuss the current limitations, aiming to provide useful insights and inspiration for the community.",
+    "mediaUrls": [
+      "https://cdn-uploads.huggingface.co/production/uploads/68c429ef60f075cc46cc9cff/ceZCPH1jShoRORZCEPALp.mp4"
+    ],
+    "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2606.30534.png",
+    "numComments": 6,
+    "submittedBy": {
+      "_id": "68c429ef60f075cc46cc9cff",
+      "avatarUrl": "/avatars/21d277a1b46eabc967121a111e270cdd.svg",
+      "fullname": "yh-wang",
+      "name": "yh-wang",
+      "type": "user",
+      "isPro": false,
+      "isHf": false,
+      "isHfAdmin": false,
+      "isMod": false,
+      "followerCount": 4,
+      "isUserFollowing": false
+    },
+    "isAuthorParticipating": true
+  },
+  {
+    "paper": {
+      "id": "2606.28436",
+      "authors": [
+        {
+          "_id": "6a433a39763f63ca3757e9ab",
+          "name": "Wenhao Zeng",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9ac",
+          "user": {
+            "_id": "645b0c3ec35da9c7afd95421",
+            "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/645b0c3ec35da9c7afd95421/vYBrCDagHsXAo6J2p-uG0.jpeg",
+            "isPro": false,
+            "fullname": "Yuling",
+            "user": "YerbaPage",
+            "type": "user",
+            "name": "YerbaPage"
+          },
+          "name": "Yuling Shi",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-01T08:46:59.756Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9ad",
+          "name": "Xiaodong Gu",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9ae",
+          "name": "Chao Hu",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9af",
+          "name": "Chaofan Wang",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9b0",
+          "name": "Yuhao Cui",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9b1",
+          "name": "Hongting Zhou",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9b2",
+          "name": "Mengnan Qi",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9b3",
+          "name": "Jianqiao Wangni",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9b4",
+          "name": "Zhaojian Yu",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9b5",
+          "name": "Shuzheng Gao",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9b6",
+          "name": "Kai Cai",
+          "hidden": false
+        },
+        {
+          "_id": "6a433a39763f63ca3757e9b7",
+          "name": "Shilin He",
+          "hidden": false
+        }
+      ],
+      "publishedAt": "2026-06-26T00:00:00.000Z",
+      "submittedOnDailyAt": "2026-07-01T00:00:00.000Z",
+      "title": "Dockerless: Environment-Free Program Verifier for Coding Agents",
+      "submittedOnDailyBy": {
+        "_id": "645b0c3ec35da9c7afd95421",
+        "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/645b0c3ec35da9c7afd95421/vYBrCDagHsXAo6J2p-uG0.jpeg",
+        "isPro": false,
+        "fullname": "Yuling",
+        "user": "YerbaPage",
+        "type": "user",
+        "name": "YerbaPage"
+      },
+      "summary": "Program verifiers play a central role in training coding agents, including selecting trajectories for supervised fine-tuning (SFT) and providing rewards for reinforcement learning (RL). Standard execution-based verification requires running unit tests inside per-repository environments such as Docker images, incurring substantial environment setup costs. We propose Dockerless, an environment-free agentic patch verifier that evaluates generated code patches without executing them. Rather than simply matching candidate patches to references, Dockerless judges patch correctness using evidence gathered through agentic repository exploration. On a verifier evaluation benchmark, Dockerless outperforms the strongest open-source verifier by 14.3 AUC points. Using Dockerless as both the SFT trajectory filter and the RL reward enables a fully environment-free post-training pipeline. The resulting model reaches 62.0%, 50.0%, and 35.2% resolve rate on SWE-bench Verified, Multilingual, and Pro, respectively. It surpasses the Qwen3.5-9B baseline by 2.4, 8.7, and 2.9 points, matching environment-based post-training.",
+      "upvotes": 105,
+      "discussionId": "6a433a39763f63ca3757e9b8",
+      "ai_summary": "A Dockerless environment-free agentic patch verifier improves code patch evaluation accuracy and enables effective post-training without execution-based verification costs.",
+      "ai_keywords": [
+        "program verifiers",
+        "supervised fine-tuning",
+        "reinforcement learning",
+        "Dockerless",
+        "agentic patch verifier",
+        "environment-free",
+        "repository exploration",
+        "SWE-bench Verified",
+        "Multilingual",
+        "Pro"
+      ],
+      "ai_summary_model": "Qwen/Qwen2.5-Coder-32B-Instruct",
+      "organization": {
+        "_id": "653b817d32c97d0655575872",
+        "name": "ByteDance",
+        "fullname": "ByteDance",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/6535c9e88bde2fae19b6fb25/0clr54wj5Ly-RkYU9OXPp.png"
+      }
+    },
+    "publishedAt": "2026-06-25T20:00:00.000Z",
+    "title": "Dockerless: Environment-Free Program Verifier for Coding Agents",
+    "summary": "Program verifiers play a central role in training coding agents, including selecting trajectories for supervised fine-tuning (SFT) and providing rewards for reinforcement learning (RL). Standard execution-based verification requires running unit tests inside per-repository environments such as Docker images, incurring substantial environment setup costs. We propose Dockerless, an environment-free agentic patch verifier that evaluates generated code patches without executing them. Rather than simply matching candidate patches to references, Dockerless judges patch correctness using evidence gathered through agentic repository exploration. On a verifier evaluation benchmark, Dockerless outperforms the strongest open-source verifier by 14.3 AUC points. Using Dockerless as both the SFT trajectory filter and the RL reward enables a fully environment-free post-training pipeline. The resulting model reaches 62.0%, 50.0%, and 35.2% resolve rate on SWE-bench Verified, Multilingual, and Pro, respectively. It surpasses the Qwen3.5-9B baseline by 2.4, 8.7, and 2.9 points, matching environment-based post-training.",
+    "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2606.28436.png",
+    "numComments": 3,
+    "submittedBy": {
+      "_id": "645b0c3ec35da9c7afd95421",
+      "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/645b0c3ec35da9c7afd95421/vYBrCDagHsXAo6J2p-uG0.jpeg",
+      "fullname": "Yuling",
+      "name": "YerbaPage",
+      "type": "user",
+      "isPro": false,
+      "isHf": false,
+      "isHfAdmin": false,
+      "isMod": false,
+      "followerCount": 109,
+      "isUserFollowing": false
+    },
+    "organization": {
+      "_id": "653b817d32c97d0655575872",
+      "name": "ByteDance",
+      "fullname": "ByteDance",
+      "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/6535c9e88bde2fae19b6fb25/0clr54wj5Ly-RkYU9OXPp.png"
+    },
+    "isAuthorParticipating": true
+  },
+  {
+    "paper": {
+      "id": "2606.30626",
+      "authors": [
+        {
+          "_id": "6a44750141f04ae4d7ad96bd",
+          "user": {
+            "_id": "67d63e228d5c7a132cbcf39b",
+            "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/no-auth/ynwA3Sya5irwMRCmSeLiC.png",
+            "isPro": false,
+            "fullname": "neil yu",
+            "user": "yxl66666",
+            "type": "user",
+            "name": "yxl66666"
+          },
+          "name": "Xinlei Yu",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-01T13:31:53.166Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96be",
+          "name": "Gen Li",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96bf",
+          "name": "Qingyi Si",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96c0",
+          "name": "Guibin Zhang",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96c1",
+          "name": "Yuqi Xu",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96c2",
+          "name": "Congcong Wang",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96c3",
+          "name": "Shuai Dong",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96c4",
+          "name": "Kaiwen Tuo",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96c5",
+          "name": "Xiangyu Zeng",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96c6",
+          "name": "Kaituo Feng",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96c7",
+          "name": "Qunzhong Wang",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96c8",
+          "user": {
+            "_id": "673c7319d11b1c2e246ead9c",
+            "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/673c7319d11b1c2e246ead9c/IjFIO--N7Hm_BOEafhEQv.jpeg",
+            "isPro": false,
+            "fullname": "Yang Shi",
+            "user": "DogNeverSleep",
+            "type": "user",
+            "name": "DogNeverSleep"
+          },
+          "name": "Yang Shi",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-07-01T08:44:50.820Z",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96c9",
+          "name": "Xiaobin Hu",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96ca",
+          "name": "Xiangyu Yue",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96cb",
+          "name": "Jiaqi Wang",
+          "hidden": false
+        },
+        {
+          "_id": "6a44750141f04ae4d7ad96cc",
+          "name": "Shuicheng Yan",
+          "hidden": false
+        }
+      ],
+      "publishedAt": "2026-06-29T00:00:00.000Z",
+      "submittedOnDailyAt": "2026-07-01T00:00:00.000Z",
+      "title": "DOPD: Dual On-policy Distillation",
+      "submittedOnDailyBy": {
+        "_id": "67d63e228d5c7a132cbcf39b",
+        "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/no-auth/ynwA3Sya5irwMRCmSeLiC.png",
+        "isPro": false,
+        "fullname": "neil yu",
+        "user": "yxl66666",
+        "type": "user",
+        "name": "yxl66666"
+      },
+      "summary": "On-policy distillation (OPD) offers superior capacity transfer by supervising student-sampled trajectories with dense token-level signals. To furnish high-quality supervision sources and thereby elevate the performance frontier of distillation, an intuitive direction is to infuse privileged information to either teacher or student itself. However, this additional input induces a potential failure mode we dub privilege illusion: a pattern that conflates the transferable capability gap that students are meant to close, and the information asymmetry gap that can only be mimicked but never replicated. This issue is further amplified by the inherent non-uniformity of token-level supervision, where only a small subset of tokens carries pivotal capability-bearing signals. To this end, we propose DOPD, an advantage-aware dual distillation paradigm that dynamically routes token-level supervision between privileged teacher and privileged student policies based on their advantage gap and relative probabilities. Each token receives supervision of different strength, objective, and strategy from either teacher or student itself, which transfers credible capability while simultaneously receiving auxiliary signals, to alleviate privilege illusion. Extensive experiments on both large language model (LLM) and vision-language model (VLM) settings demonstrate that DOPD consistently outperforms Vanilla OPD and other counterparts. Further results on stability, robustness, continual learning, and out-of-distribution tasks validate its superiority.",
+      "upvotes": 96,
+      "discussionId": "6a44750241f04ae4d7ad96cd",
+      "ai_summary": "DOPD addresses privilege illusion in on-policy distillation by dynamically routing token-level supervision between teacher and student policies based on advantage gaps and probabilities, improving capability transfer in large and vision-language models.",
+      "ai_keywords": [
+        "on-policy distillation",
+        "token-level signals",
+        "privileged information",
+        "privilege illusion",
+        "advantage-aware dual distillation",
+        "dynamic routing",
+        "capability transfer",
+        "large language models",
+        "vision-language models"
+      ],
+      "ai_summary_model": "Qwen/Qwen2.5-Coder-32B-Instruct"
+    },
+    "publishedAt": "2026-06-28T20:00:00.000Z",
+    "title": "DOPD: Dual On-policy Distillation",
+    "summary": "On-policy distillation (OPD) offers superior capacity transfer by supervising student-sampled trajectories with dense token-level signals. To furnish high-quality supervision sources and thereby elevate the performance frontier of distillation, an intuitive direction is to infuse privileged information to either teacher or student itself. However, this additional input induces a potential failure mode we dub privilege illusion: a pattern that conflates the transferable capability gap that students are meant to close, and the information asymmetry gap that can only be mimicked but never replicated. This issue is further amplified by the inherent non-uniformity of token-level supervision, where only a small subset of tokens carries pivotal capability-bearing signals. To this end, we propose DOPD, an advantage-aware dual distillation paradigm that dynamically routes token-level supervision between privileged teacher and privileged student policies based on their advantage gap and relative probabilities. Each token receives supervision of different strength, objective, and strategy from either teacher or student itself, which transfers credible capability while simultaneously receiving auxiliary signals, to alleviate privilege illusion. Extensive experiments on both large language model (LLM) and vision-language model (VLM) settings demonstrate that DOPD consistently outperforms Vanilla OPD and other counterparts. Further results on stability, robustness, continual learning, and out-of-distribution tasks validate its superiority.",
+    "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2606.30626.png",
+    "numComments": 2,
+    "submittedBy": {
+      "_id": "67d63e228d5c7a132cbcf39b",
+      "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/no-auth/ynwA3Sya5irwMRCmSeLiC.png",
+      "fullname": "neil yu",
+      "name": "yxl66666",
+      "type": "user",
+      "isPro": false,
+      "isHf": false,
+      "isHfAdmin": false,
+      "isMod": false,
+      "followerCount": 2,
+      "isUserFollowing": false
+    },
+    "isAuthorParticipating": true
+  }
+]
