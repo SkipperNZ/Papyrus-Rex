@@ -18,7 +18,7 @@ import feedparser
 import httpx
 import trafilatura
 import yaml
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from papyrus_rex.models import RawItem
 from papyrus_rex.sources.base import BaseSource, FetchResult, SourceState, register
@@ -29,6 +29,12 @@ THIN_SUMMARY_THRESHOLD = 200  # символов после снятия HTML-т
 SCRAPED_TEXT_LIMIT = 3000
 _TAG_RE = re.compile(r"<[^>]+>")
 logger = logging.getLogger(__name__)
+
+
+def _full_text_error_is_retryable(exc: BaseException) -> bool:
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code >= 500
+    return isinstance(exc, httpx.TransportError)
 
 
 def _strip_html(text: str) -> str:
@@ -54,6 +60,7 @@ class RssSource(BaseSource):
     @retry(
         stop=stop_after_attempt(3),
         wait=wait_exponential(multiplier=1, min=1, max=10),
+        retry=retry_if_exception(_full_text_error_is_retryable),
         reraise=True,
     )
     async def _fetch_feed(
@@ -133,9 +140,17 @@ class RssSource(BaseSource):
     ) -> RawItem:
         abstract = _strip_html(entry.get("summary", ""))
         if len(abstract) < THIN_SUMMARY_THRESHOLD:
-            scraped = await self._fetch_full_text(client, entry.link)
-            if scraped:
-                abstract = scraped
+            try:
+                scraped = await self._fetch_full_text(client, entry.link)
+            except Exception as exc:  # RSS summary is a usable per-entry fallback
+                logger.warning(
+                    "rss full-text fetch failed for %s; using feed summary: %s",
+                    entry.link,
+                    exc,
+                )
+            else:
+                if scraped:
+                    abstract = scraped
 
         return RawItem(
             source=self.name,

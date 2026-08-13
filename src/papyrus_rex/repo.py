@@ -4,12 +4,125 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from papyrus_rex import dedup
 from papyrus_rex.models import RawItem, Summary, Verdict
 from papyrus_rex.sources.base import SourceState
+
+
+def start_run(
+    conn: sqlite3.Connection,
+    kind: str,
+    topic_filter: str | None = None,
+    dry_run: bool = False,
+    started_at: datetime | None = None,
+) -> int:
+    """Create a durable run row before external work starts."""
+    started_at = started_at or datetime.now(UTC)
+    stale_before = started_at - timedelta(hours=12)
+    with conn:
+        conn.execute(
+            """
+            UPDATE runs
+            SET status = 'failed', finished_at = ?, error_count = 1,
+                error_text = COALESCE(error_text, 'process interrupted before completion')
+            WHERE status = 'running' AND started_at < ?
+            """,
+            (started_at.isoformat(), stale_before.isoformat()),
+        )
+        cursor = conn.execute(
+            """
+            INSERT INTO runs (kind, topic_filter, dry_run, started_at, status)
+            VALUES (?, ?, ?, ?, 'running')
+            """,
+            (kind, topic_filter, int(dry_run), started_at.isoformat()),
+        )
+    return cursor.lastrowid
+
+
+def finish_run(
+    conn: sqlite3.Connection,
+    run_id: int,
+    status: str,
+    *,
+    new_count: int = 0,
+    judged_count: int = 0,
+    posted_count: int = 0,
+    errors: list[str] | None = None,
+    finished_at: datetime | None = None,
+) -> None:
+    finished_at = finished_at or datetime.now(UTC)
+    errors = errors or []
+    with conn:
+        conn.execute(
+            """
+            UPDATE runs
+            SET finished_at = ?, status = ?, new_count = ?, judged_count = ?,
+                posted_count = ?, error_count = ?, error_text = ?
+            WHERE id = ?
+            """,
+            (
+                finished_at.isoformat(),
+                status,
+                new_count,
+                judged_count,
+                posted_count,
+                len(errors),
+                "\n".join(errors) or None,
+                run_id,
+            ),
+        )
+
+
+def record_source_runs(conn: sqlite3.Connection, run_id: int, results: list) -> None:
+    if not results:
+        return
+    with conn:
+        conn.executemany(
+            """
+            INSERT INTO source_runs
+                (run_id, topic, source, status, started_at, finished_at,
+                 fetched_count, new_count, error_text)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    run_id,
+                    r.topic_id,
+                    r.source,
+                    r.status,
+                    r.started_at.isoformat(),
+                    r.finished_at.isoformat(),
+                    r.fetched_count,
+                    r.new_count,
+                    r.error,
+                )
+                for r in results
+            ],
+        )
+
+
+def export_dashboard_snapshot(
+    conn: sqlite3.Connection, destination: str | Path = "/data/dashboard.db"
+) -> Path:
+    """Atomically publish a rollback-journal snapshot for read-only dashboard queries."""
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(f".{destination.name}.tmp")
+    temporary.unlink(missing_ok=True)
+    snapshot = sqlite3.connect(temporary)
+    try:
+        conn.backup(snapshot)
+        snapshot.execute("PRAGMA journal_mode=DELETE")
+        snapshot.execute("PRAGMA optimize")
+    finally:
+        snapshot.close()
+    os.replace(temporary, destination)
+    return destination
 
 
 def upsert_item(conn: sqlite3.Connection, raw: RawItem) -> tuple[int, bool]:
@@ -69,7 +182,7 @@ def get_source_state(conn: sqlite3.Connection, source_key: str) -> SourceState |
 def update_source_state(
     conn: sqlite3.Connection,
     source_key: str,
-    last_run_at: datetime,
+    last_run_at: datetime | None,
     cursor: str | None,
 ) -> None:
     with conn:
@@ -80,22 +193,37 @@ def update_source_state(
             ON CONFLICT(source_key) DO UPDATE SET last_run_at = excluded.last_run_at,
                                                     cursor = excluded.cursor
             """,
-            (source_key, last_run_at.isoformat(), cursor),
+            (source_key, last_run_at.isoformat() if last_run_at else None, cursor),
         )
 
 
-def register_new_topic_items(conn: sqlite3.Connection, topic: str, item_ids: list[int]) -> None:
-    """Завести topic_items со статусом 'new' для свежесозданных item'ов темы.
-    Идемпотентно (ON CONFLICT DO NOTHING) — но для item_id, только что впервые
-    вставленных в items, конфликта в норме не бывает."""
+def resolve_item_id(conn: sqlite3.Connection, item_id: int) -> int:
+    """Follow dedup links and return the surviving item id."""
+    seen: set[int] = set()
+    while item_id not in seen:
+        seen.add(item_id)
+        row = conn.execute("SELECT dup_of_item_id FROM items WHERE id = ?", (item_id,)).fetchone()
+        if row is None or row["dup_of_item_id"] is None:
+            return item_id
+        item_id = row["dup_of_item_id"]
+    raise ValueError(f"dedup cycle detected for item {item_id}")
+
+
+def register_new_topic_items(conn: sqlite3.Connection, topic: str, item_ids: list[int]) -> set[int]:
+    """Idempotently register items for a topic and return newly inserted ids."""
     if not item_ids:
-        return
+        return set()
+    inserted: set[int] = set()
     with conn:
-        conn.executemany(
-            "INSERT INTO topic_items (topic, item_id, status) VALUES (?, ?, 'new') "
-            "ON CONFLICT(topic, item_id) DO NOTHING",
-            [(topic, item_id) for item_id in item_ids],
-        )
+        for item_id in dict.fromkeys(item_ids):
+            row = conn.execute(
+                "INSERT INTO topic_items (topic, item_id, status) VALUES (?, ?, 'new') "
+                "ON CONFLICT(topic, item_id) DO NOTHING RETURNING item_id",
+                (topic, item_id),
+            ).fetchone()
+            if row is not None:
+                inserted.add(row["item_id"])
+    return inserted
 
 
 def get_pending_topic_items(conn: sqlite3.Connection, topic: str) -> list[sqlite3.Row]:

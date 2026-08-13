@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from papyrus_rex.models import Topic
@@ -19,12 +19,14 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     db_path: str = "prex.db"
+    dashboard_db_path: str | None = None
     telegram_bot_token: str | None = None
     llm_api_key: str | None = None
     llm_base_url: str | None = None
-    llm_judge_model: str = "openrouter/qwen/qwen3.6-35b-a3b"
-    llm_summary_model: str = "openrouter/qwen/qwen3.6-35b-a3b"
+    llm_judge_model: str = "openai/gpt-5.6-luna"
+    llm_summary_model: str = "openai/gpt-5.6-luna"
     llm_call_budget: int = 300
+    llm_concurrency: int = Field(default=1, ge=1, le=20)
     healthcheck_url: str | None = None
     dedup_fuzzy_enabled: bool = False
 

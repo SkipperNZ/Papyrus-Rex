@@ -24,9 +24,15 @@ def build_judge_prompt(topic: Topic, item_row: Any) -> list[dict]:
     extra = json.loads(item_row["extra_json"] or "{}")
     signals = ", ".join(f"{key}={extra[key]}" for key in _SIGNAL_KEYS if key in extra)
 
+    judge_instructions = (
+        f"\nДополнительные критерии оценки:\n{topic.judge_instructions}\n"
+        if topic.judge_instructions
+        else ""
+    )
     content = (
         f"{_INSTRUCTIONS.format(language=topic.language)}\n\n"
         f"Описание темы:\n{topic.description}\n\n"
+        f"{judge_instructions}"
         "Материал:\n"
         f"Источник: {item_row['source']}\n"
         f"Title: {item_row['title']}\n"

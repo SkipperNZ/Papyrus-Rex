@@ -1,0 +1,11 @@
+[Unit]
+Description=Run isolated Papyrus Rex Tihon checks every 2 hours during daytime
+
+[Timer]
+# Offset from AICR to avoid competing for CPU/network on the nettop.
+OnCalendar=*-*-* 10,12,14,16,18,20:10
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

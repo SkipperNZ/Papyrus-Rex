@@ -1,0 +1,16 @@
+# Public engineering/research feeds used by the isolated Tihon instance.
+feeds:
+  - name: github_engineering
+    url: https://github.blog/engineering/feed/
+  - name: sourcegraph
+    url: https://sourcegraph.com/blog/feed.rss
+  - name: jetbrains
+    url: https://blog.jetbrains.com/feed/
+  - name: google_research
+    url: https://research.google/blog/rss/
+  - name: meta_engineering
+    url: https://engineering.fb.com/feed/
+  - name: huggingface_blog
+    url: https://huggingface.co/blog/feed.xml
+  - name: simon_willison
+    url: https://simonwillison.net/atom/everything/

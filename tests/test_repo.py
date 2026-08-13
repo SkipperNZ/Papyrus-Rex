@@ -1,4 +1,6 @@
+import sqlite3
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from papyrus_rex import db, repo
 from papyrus_rex.models import RawItem
@@ -50,3 +52,89 @@ def test_source_state_round_trip(tmp_path):
     assert state is not None
     assert state.last_run_at == now
     assert state.cursor == "abc"
+
+
+def test_register_new_topic_items_returns_only_inserted_ids(tmp_path):
+    conn = db.connect(tmp_path / "test.db")
+    first_id, _ = repo.upsert_item(conn, _raw_item(external_id="first"))
+    second_id, _ = repo.upsert_item(
+        conn, _raw_item(external_id="second", url="https://example.com/second")
+    )
+
+    assert repo.register_new_topic_items(conn, "one", [first_id, second_id]) == {
+        first_id,
+        second_id,
+    }
+    assert repo.register_new_topic_items(conn, "one", [first_id, second_id]) == set()
+    assert repo.register_new_topic_items(conn, "two", [first_id]) == {first_id}
+
+
+def test_resolve_item_id_follows_dedup_chain(tmp_path):
+    conn = db.connect(tmp_path / "test.db")
+    first_id, _ = repo.upsert_item(conn, _raw_item(external_id="first"))
+    second_id, _ = repo.upsert_item(
+        conn, _raw_item(external_id="second", url="https://example.com/second")
+    )
+    third_id, _ = repo.upsert_item(
+        conn, _raw_item(external_id="third", url="https://example.com/third")
+    )
+    with conn:
+        conn.execute("UPDATE items SET dup_of_item_id = ? WHERE id = ?", (second_id, first_id))
+        conn.execute("UPDATE items SET dup_of_item_id = ? WHERE id = ?", (third_id, second_id))
+
+    assert repo.resolve_item_id(conn, first_id) == third_id
+
+
+def test_run_history_and_source_results(tmp_path):
+    conn = db.connect(tmp_path / "test.db")
+    started = datetime(2026, 7, 22, 10, 0, tzinfo=UTC)
+    finished = datetime(2026, 7, 22, 10, 1, tzinfo=UTC)
+    run_id = repo.start_run(conn, "run-once", topic_filter="aicr", started_at=started)
+    repo.record_source_runs(
+        conn,
+        run_id,
+        [
+            SimpleNamespace(
+                topic_id="aicr",
+                source="arxiv",
+                status="success",
+                started_at=started,
+                finished_at=finished,
+                fetched_count=12,
+                new_count=3,
+                error=None,
+            )
+        ],
+    )
+    repo.finish_run(
+        conn,
+        run_id,
+        "warning",
+        new_count=3,
+        judged_count=3,
+        errors=["rss failed"],
+        finished_at=finished,
+    )
+
+    run = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    assert run["status"] == "warning"
+    assert run["new_count"] == 3
+    assert run["error_count"] == 1
+    source = conn.execute("SELECT * FROM source_runs WHERE run_id = ?", (run_id,)).fetchone()
+    assert source["source"] == "arxiv"
+    assert source["fetched_count"] == 12
+
+
+def test_dashboard_snapshot_is_consistent_and_not_wal(tmp_path):
+    conn = db.connect(tmp_path / "live.db")
+    repo.upsert_item(conn, _raw_item())
+    destination = tmp_path / "dashboard.db"
+
+    repo.export_dashboard_snapshot(conn, destination)
+
+    snapshot = sqlite3.connect(destination)
+    try:
+        assert snapshot.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+        assert snapshot.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
+    finally:
+        snapshot.close()

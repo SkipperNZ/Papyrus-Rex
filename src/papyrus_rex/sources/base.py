@@ -24,6 +24,8 @@ class SourceState(BaseModel):
 class FetchResult(BaseModel):
     items: list[RawItem]
     cursor: str | None = None
+    complete: bool = True
+    error: str | None = None
 
 
 class BaseSource(ABC):

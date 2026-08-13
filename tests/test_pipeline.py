@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -68,6 +69,9 @@ async def test_first_run_uses_initial_backfill(tmp_path):
 
     assert len(report.new_items) == 1
     assert _FakeSource.calls == [now - timedelta(days=30)]
+    assert report.source_results[0].status == "success"
+    assert report.source_results[0].fetched_count == 1
+    assert report.source_results[0].new_count == 1
 
 
 async def test_second_run_within_poll_interval_is_skipped(tmp_path):
@@ -80,6 +84,7 @@ async def test_second_run_within_poll_interval_is_skipped(tmp_path):
     report = await run_topic(conn, topic, _settings(), _no_llm_budget(), now=second_run)
 
     assert report.new_items == []
+    assert report.source_results[0].status == "skipped"
     assert len(_FakeSource.calls) == 1  # второй fetch не произошёл
 
 
@@ -112,8 +117,57 @@ async def test_source_error_is_isolated(tmp_path):
         assert len(report.new_items) == 1
         assert len(report.errors) == 1
         assert "broken" in report.errors[0]
+        broken = next(result for result in report.source_results if result.source == "broken")
+        assert broken.status == "failed"
+        assert broken.error == "boom"
     finally:
         del SOURCE_REGISTRY["broken"]
+
+
+async def test_partial_source_fetch_persists_cursor_and_resumes_immediately(tmp_path):
+    class _PagedSource(BaseSource):
+        name = "paged"
+        calls = 0
+
+        async def fetch(self, since, state):
+            _PagedSource.calls += 1
+            if _PagedSource.calls == 1:
+                item = RawItem(
+                    source=self.name,
+                    external_id="page-1",
+                    url="https://example.com/page-1",
+                    title="First page",
+                    published_at=since + timedelta(hours=1),
+                )
+                return FetchResult(items=[item], cursor="next-page", complete=False)
+            assert state.cursor == "next-page"
+            return FetchResult(items=[])
+
+    SOURCE_REGISTRY["paged"] = _PagedSource
+    try:
+        conn = db.connect(tmp_path / "test.db")
+        topic = _topic(sources={"paged": {}})
+        first_run = datetime(2026, 7, 6, 12, 0, tzinfo=UTC)
+
+        first = await run_topic(conn, topic, _settings(), _no_llm_budget(), now=first_run)
+        state = conn.execute(
+            "SELECT last_run_at, cursor FROM source_state WHERE source_key = 'paged:t1'"
+        ).fetchone()
+        assert first.source_results[0].status == "partial"
+        assert state["last_run_at"] is None
+        assert state["cursor"] == "next-page"
+
+        second_run = first_run + timedelta(minutes=1)
+        second = await run_topic(conn, topic, _settings(), _no_llm_budget(), now=second_run)
+        state = conn.execute(
+            "SELECT last_run_at, cursor FROM source_state WHERE source_key = 'paged:t1'"
+        ).fetchone()
+        assert second.source_results[0].status == "success"
+        assert state["last_run_at"] == second_run.isoformat()
+        assert state["cursor"] is None
+        assert _PagedSource.calls == 2
+    finally:
+        del SOURCE_REGISTRY["paged"]
 
 
 async def test_relevance_stage_judges_and_persists_status(tmp_path, monkeypatch):
@@ -200,6 +254,64 @@ async def test_relevance_stage_skips_when_budget_exhausted(tmp_path, monkeypatch
     assert row["status"] == "new"  # осталось на следующий прогон
 
 
+async def test_relevance_stage_uses_bounded_concurrency(tmp_path, monkeypatch):
+    class _ManySource(BaseSource):
+        name = "many"
+
+        async def fetch(self, since, state):
+            return FetchResult(
+                items=[
+                    RawItem(
+                        source=self.name,
+                        external_id=f"item-{index}",
+                        url=f"https://example.com/item-{index}",
+                        title=f"Item {index}",
+                        abstract="agent evaluation",
+                        published_at=since + timedelta(hours=index),
+                    )
+                    for index in range(1, 5)
+                ]
+            )
+
+    active = 0
+    peak = 0
+
+    async def fake_judge_item(topic, item_row, settings):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        try:
+            await asyncio.sleep(0.01)
+            if item_row["title"] == "Item 2":
+                raise llm.LlmError("one failed verdict")
+            return Verdict(score=2, reason="not relevant", tags=[])
+        finally:
+            active -= 1
+
+    SOURCE_REGISTRY["many"] = _ManySource
+    monkeypatch.setattr(pipeline, "judge_item", fake_judge_item)
+    try:
+        conn = db.connect(tmp_path / "test.db")
+        settings = Settings(_env_file=None, llm_concurrency=3)
+        report = await run_topic(
+            conn,
+            _topic(sources={"many": {}}),
+            settings,
+            llm.LlmBudget(limit=10),
+            now=datetime(2026, 7, 6, 12, 0, tzinfo=UTC),
+        )
+
+        assert peak == 3
+        assert len(report.judged) == 3
+        assert len(report.errors) == 1
+        assert "one failed verdict" in report.errors[0]
+        assert (
+            conn.execute("SELECT COUNT(*) FROM topic_items WHERE status = 'new'").fetchone()[0] == 1
+        )
+    finally:
+        del SOURCE_REGISTRY["many"]
+
+
 class _FakeSender:
     def __init__(self):
         self.sent: list[tuple[str, str]] = []
@@ -214,7 +326,100 @@ async def _fake_judge_high_score(topic, item_row, settings):
 
 
 async def _fake_summarize(topic, item_row, settings):
-    return Summary(overview="o", tldr=["a"], why_relevant="b")
+    return Summary(overview="o", tldr=["a"], how_to_apply="b")
+
+
+async def test_posting_stage_uses_bounded_summary_concurrency(tmp_path, monkeypatch):
+    class _ManyPostingSource(BaseSource):
+        name = "many_posting"
+
+        async def fetch(self, since, state):
+            return FetchResult(
+                items=[
+                    RawItem(
+                        source=self.name,
+                        external_id=f"post-{index}",
+                        url=f"https://example.com/post-{index}",
+                        title=f"Post {index}",
+                        abstract="agent evaluation",
+                        published_at=since + timedelta(hours=index),
+                    )
+                    for index in range(1, 5)
+                ]
+            )
+
+    active = 0
+    peak = 0
+
+    async def concurrent_summarize(topic, item_row, settings):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        try:
+            await asyncio.sleep(0.01)
+            return Summary(overview="o", tldr=["a"], how_to_apply="b")
+        finally:
+            active -= 1
+
+    SOURCE_REGISTRY["many_posting"] = _ManyPostingSource
+    monkeypatch.setattr(pipeline, "judge_item", _fake_judge_high_score)
+    monkeypatch.setattr(pipeline, "summarize_item", concurrent_summarize)
+    try:
+        sender = _FakeSender()
+        report = await run_topic(
+            db.connect(tmp_path / "test.db"),
+            _topic(sources={"many_posting": {}}),
+            Settings(_env_file=None, llm_concurrency=3),
+            llm.LlmBudget(limit=10),
+            sender=sender,
+            now=datetime(2026, 7, 6, 12, 0, tzinfo=UTC),
+        )
+
+        assert peak == 3
+        assert len(report.posted) == 4
+        assert len(sender.sent) == 4
+    finally:
+        del SOURCE_REGISTRY["many_posting"]
+
+
+async def test_existing_global_item_is_registered_for_second_topic(tmp_path):
+    conn = db.connect(tmp_path / "test.db")
+    now = datetime(2026, 7, 6, 12, 0, tzinfo=UTC)
+
+    first_report = await run_topic(conn, _topic(id="first"), _settings(), _no_llm_budget(), now=now)
+    _FakeSource.calls = []
+    second_report = await run_topic(
+        conn,
+        _topic(id="second"),
+        _settings(),
+        _no_llm_budget(),
+        now=now,
+    )
+
+    assert len(first_report.new_items) == 1
+    assert len(second_report.new_items) == 1
+    assert first_report.new_items[0].item_id == second_report.new_items[0].item_id
+    assert conn.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM topic_items").fetchone()[0] == 2
+
+
+async def test_existing_item_is_not_reprocessed_for_same_topic(tmp_path):
+    conn = db.connect(tmp_path / "test.db")
+    topic = _topic()
+    first_run = datetime(2026, 7, 6, 12, 0, tzinfo=UTC)
+    first_report = await run_topic(conn, topic, _settings(), _no_llm_budget(), now=first_run)
+    _FakeSource.calls = []
+    second_report = await run_topic(
+        conn,
+        topic,
+        _settings(),
+        _no_llm_budget(),
+        now=first_run + timedelta(hours=25),
+    )
+
+    assert len(first_report.new_items) == 1
+    assert second_report.new_items == []
+    assert conn.execute("SELECT COUNT(*) FROM topic_items").fetchone()[0] == 1
 
 
 async def test_posting_stage_posts_pending_items_in_stream_mode(tmp_path, monkeypatch):

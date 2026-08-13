@@ -12,8 +12,6 @@ config
 *.db-shm
 .env
 .env.example
-PLAN.md
 ARCHITECTURE.md
 README.md
-CLAUDE.md
 deploy

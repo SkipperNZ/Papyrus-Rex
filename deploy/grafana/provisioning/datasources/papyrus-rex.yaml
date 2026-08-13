@@ -1,0 +1,23 @@
+apiVersion: 1
+
+datasources:
+  - name: Papyrus Rex SQLite
+    uid: papyrus-rex-sqlite
+    type: frser-sqlite-datasource
+    access: proxy
+    isDefault: true
+    editable: false
+    jsonData:
+      path: /data/dashboard.db
+      pathOptions: immutable=1
+      attachLimit: 0
+  - name: Papyrus Rex Tihon SQLite
+    uid: papyrus-rex-tihon-sqlite
+    type: frser-sqlite-datasource
+    access: proxy
+    isDefault: false
+    editable: false
+    jsonData:
+      path: /tihon-data/dashboard.db
+      pathOptions: immutable=1
+      attachLimit: 0

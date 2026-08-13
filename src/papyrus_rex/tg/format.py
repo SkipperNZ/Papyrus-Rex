@@ -63,7 +63,7 @@ def format_post(item: Any, score: int, summary: Summary) -> str:
         f"<b>{escape_html(item['title'])}</b>\n\n"
         f"{escape_html(summary.overview)}\n\n"
         f"{bullets}\n\n"
-        f"<i>Почему релевантно:</i> {escape_html(summary.why_relevant)}\n\n"
+        f"<i>Как мы можем применить это у себя:</i> {escape_html(summary.how_to_apply)}\n\n"
         f"{links}"
     )
 

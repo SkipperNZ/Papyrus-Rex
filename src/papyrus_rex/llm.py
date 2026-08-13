@@ -1,8 +1,8 @@
 """Единственная точка LLM-вызовов: обёртка над litellm.acompletion.
 
 Всегда отключает reasoning/thinking (`extra_body={"reasoning": {"enabled": False}}`) —
-без этого thinking-модели (напр. Qwen3.6 A3B-линейка) тратят весь max_tokens на
-скрытые reasoning-токены вместо ответа (~24x дороже, см. PLAN.md §6). Строгий
+без этого некоторые thinking-модели тратят весь max_tokens на
+скрытые reasoning-токены вместо ответа. Строгий
 JSON-выход валидируется pydantic, при ошибке парсинга — 1 retry с указанием,
 что именно не так.
 """

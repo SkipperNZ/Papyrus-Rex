@@ -6,6 +6,7 @@ import asyncio
 import logging
 import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import typer
 
@@ -36,6 +37,16 @@ def _setup_logging() -> None:
     )
 
 
+def _export_dashboard(conn, settings) -> None:
+    destination = settings.dashboard_db_path or str(
+        Path(settings.db_path).with_name("dashboard.db")
+    )
+    try:
+        repo.export_dashboard_snapshot(conn, destination)
+    except Exception:  # dashboard freshness must not break article delivery
+        logging.getLogger(__name__).exception("failed to export dashboard snapshot")
+
+
 @app.command("run-once")
 def run_once_cmd(
     topic: str | None = typer.Option(None, "--topic", help="Прогнать только эту тему"),
@@ -60,8 +71,26 @@ def run_once_cmd(
 
     settings = load_settings()
     conn = db.connect(settings.db_path)
+    run_id = repo.start_run(conn, "run-once", topic_filter=topic, dry_run=dry_run)
+    _export_dashboard(conn, settings)
     try:
         report = asyncio.run(run_once(conn, topics, settings, dry_run=dry_run))
+        repo.record_source_runs(conn, run_id, report.source_results)
+        repo.finish_run(
+            conn,
+            run_id,
+            "warning" if report.errors else "success",
+            new_count=len(report.new_items),
+            judged_count=len(report.judged),
+            posted_count=len(report.posted),
+            errors=report.errors,
+        )
+    except Exception as exc:
+        repo.finish_run(conn, run_id, "failed", errors=[f"{type(exc).__name__}: {exc}"])
+        _export_dashboard(conn, settings)
+        raise
+    else:
+        _export_dashboard(conn, settings)
     finally:
         conn.close()
 
@@ -148,6 +177,14 @@ def digest_cmd(
     else:
         topics = [t for t in topics if t.mode == "digest"]
         if not topics:
+            settings = load_settings()
+            conn = db.connect(settings.db_path)
+            try:
+                run_id = repo.start_run(conn, "digest")
+                repo.finish_run(conn, run_id, "success")
+                _export_dashboard(conn, settings)
+            finally:
+                conn.close()
             typer.echo("Нет тем с mode=digest.")
             return
 
@@ -158,8 +195,24 @@ def digest_cmd(
 
     conn = db.connect(settings.db_path)
     sender = TelegramSender(settings.telegram_bot_token)
+    run_id = repo.start_run(conn, "digest", topic_filter=topic)
+    _export_dashboard(conn, settings)
     try:
         results = asyncio.run(run_digest(conn, topics, settings, sender))
+        errors = [f"digest:{topic_id}: failed" for topic_id, count in results.items() if count < 0]
+        repo.finish_run(
+            conn,
+            run_id,
+            "warning" if errors else "success",
+            posted_count=sum(max(count, 0) for count in results.values()),
+            errors=errors,
+        )
+    except Exception as exc:
+        repo.finish_run(conn, run_id, "failed", errors=[f"{type(exc).__name__}: {exc}"])
+        _export_dashboard(conn, settings)
+        raise
+    else:
+        _export_dashboard(conn, settings)
     finally:
         conn.close()
 
@@ -170,6 +223,18 @@ def digest_cmd(
             typer.echo(f"{topic_id}: нечего постить")
         else:
             typer.echo(f"{topic_id}: дайджест отправлен, {count} материалов")
+
+
+@app.command("dashboard-snapshot")
+def dashboard_snapshot_cmd() -> None:
+    """Create a consistent read-only SQLite snapshot for Grafana."""
+    settings = load_settings()
+    conn = db.connect(settings.db_path)
+    try:
+        _export_dashboard(conn, settings)
+    finally:
+        conn.close()
+    typer.echo("Dashboard snapshot updated.")
 
 
 @app.command("stats")

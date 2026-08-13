@@ -59,3 +59,22 @@ async def test_fetch_extracts_categories(monkeypatch, sample_xml):
     result = await source.fetch(since=datetime(2000, 1, 1, tzinfo=UTC), state=state)
 
     assert all("cs.SE" in item.extra["categories"] for item in result.items)
+
+
+async def test_fetch_checkpoints_and_resumes_pagination(monkeypatch, sample_xml):
+    source = _patched_source(monkeypatch, sample_xml)
+    monkeypatch.setattr("papyrus_rex.sources.arxiv.PAGE_SIZE", 5)
+    monkeypatch.setattr("papyrus_rex.sources.arxiv.MAX_PAGES_PER_FETCH", 1)
+    since = datetime(2000, 1, 1, tzinfo=UTC)
+
+    first = await source.fetch(since, SourceState(source_key="arxiv:tihon"))
+    second = await source.fetch(
+        since,
+        SourceState(source_key="arxiv:tihon", cursor=first.cursor),
+    )
+
+    assert first.complete is False
+    assert '"next_start":5' in first.cursor
+    assert len(first.items) == 5
+    assert second.complete is True
+    assert second.cursor is None

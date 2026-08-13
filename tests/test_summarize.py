@@ -28,6 +28,16 @@ def test_build_summary_prompt_includes_description_title_and_abstract():
     assert "Some paper" in content
     assert "Some abstract text." in content
     assert "на языке ru" in content
+    assert '"how_to_apply"' in content
+    assert "проверяемый эксперимент или метрику" in content
+
+
+def test_build_summary_prompt_includes_topic_application_instructions():
+    topic = _topic(application_instructions="Назови target component и baseline.")
+
+    content = build_summary_prompt(topic, _row())[0]["content"]
+
+    assert "Назови target component и baseline." in content
 
 
 def test_build_summary_prompt_handles_missing_abstract():
@@ -41,7 +51,7 @@ async def test_summarize_item_calls_llm_and_returns_summary(monkeypatch):
     async def fake_call_json(*, model, api_key, api_base, messages, response_model, max_tokens):
         captured["model"] = model
         captured["response_model"] = response_model
-        return Summary(overview="o", tldr=["a", "b"], why_relevant="c")
+        return Summary(overview="o", tldr=["a", "b"], how_to_apply="c")
 
     monkeypatch.setattr(llm, "call_json", fake_call_json)
 
@@ -51,3 +61,10 @@ async def test_summarize_item_calls_llm_and_returns_summary(monkeypatch):
     assert summary.tldr == ["a", "b"]
     assert captured["model"] == "test/summary-model"
     assert captured["response_model"] is Summary
+
+
+def test_summary_accepts_legacy_why_relevant_json():
+    summary = Summary.model_validate_json('{"overview":"o","tldr":["a"],"why_relevant":"legacy"}')
+
+    assert summary.how_to_apply == "legacy"
+    assert "how_to_apply" in summary.model_dump_json()

@@ -222,3 +222,7 @@ __marimo__/
 *.db-wal
 *.db-shm
 prex.db
+
+# Локальные исследовательские выгрузки и приватные project contexts
+exports/
+config/private/

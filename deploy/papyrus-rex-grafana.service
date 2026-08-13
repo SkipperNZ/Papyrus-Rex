@@ -1,0 +1,27 @@
+[Unit]
+Description=Papyrus Rex Grafana dashboard
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=10
+EnvironmentFile=/etc/papyrus-rex-grafana.env
+ExecStartPre=-/usr/bin/docker rm -f papyrus-rex-grafana
+ExecStart=/usr/bin/docker run --rm --name papyrus-rex-grafana \
+    --env-file /etc/papyrus-rex-grafana.env \
+    -e GF_PLUGINS_PREINSTALL_SYNC=frser-sqlite-datasource@4.0.6 \
+    -p 3000:3000 \
+    -v papyrus-rex-grafana-data:/var/lib/grafana \
+    -v /var/lib/papyrus-rex/data:/data:ro \
+    -v /var/lib/papyrus-rex/tihon:/tihon-data:ro \
+    -v /opt/papyrus-rex/deploy/grafana/provisioning:/etc/grafana/provisioning:ro \
+    -v /opt/papyrus-rex/deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro \
+    grafana/grafana:13.0.3
+ExecStop=/usr/bin/docker stop -t 30 papyrus-rex-grafana
+TimeoutStopSec=40
+
+[Install]
+WantedBy=multi-user.target

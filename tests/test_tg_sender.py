@@ -1,6 +1,6 @@
 import pytest
 
-from papyrus_rex.tg.sender import TelegramSender, TelegramSendError
+from papyrus_rex.tg.sender import MIN_INTERVAL_SECONDS, TelegramSender, TelegramSendError
 
 
 class FakeResponse:
@@ -88,7 +88,7 @@ async def test_throttle_sleeps_when_called_again_too_soon(monkeypatch):
     monkeypatch.setattr("papyrus_rex.tg.sender.asyncio.sleep", fake_sleep)
     monkeypatch.setattr("papyrus_rex.tg.sender.time.monotonic", lambda: 100.0)
 
-    sender._last_sent_at["-100"] = 99.0  # 1 секунда назад, MIN_INTERVAL=3
+    sender._last_sent_at["-100"] = 100.0 - (MIN_INTERVAL_SECONDS - 0.25)
     await sender._throttle("-100")
 
-    assert sleeps == [2.0]
+    assert sleeps == [pytest.approx(0.25)]

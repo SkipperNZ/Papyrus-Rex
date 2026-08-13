@@ -31,9 +31,10 @@ sudo tee /etc/papyrus-rex.env > /dev/null <<'EOF'
 TELEGRAM_BOT_TOKEN=<токен от @BotFather>
 LLM_API_KEY=<ключ OpenRouter>
 LLM_BASE_URL=https://openrouter.ai/api/v1
-LLM_JUDGE_MODEL=openrouter/qwen/qwen3.6-35b-a3b
-LLM_SUMMARY_MODEL=openrouter/qwen/qwen3.6-35b-a3b
+LLM_JUDGE_MODEL=openai/gpt-5.6-luna
+LLM_SUMMARY_MODEL=openai/gpt-5.6-luna
 LLM_CALL_BUDGET=300
+LLM_CONCURRENCY=1
 EOF
 ```
 
@@ -71,7 +72,7 @@ sudo chown prex:prex /var/lib/papyrus-rex/data/prex.db
 ## 5. Конфиг тем
 
 Отредактировать `/opt/papyrus-rex/config/topics.yaml` (реальные
-`telegram_chat_id`, ключевые слова и т.п. — см. PLAN.md §8 / ARCHITECTURE.md)
+`telegram_chat_id`, ключевые слова и т.п. — см. README и ARCHITECTURE.md)
 и `config/feeds/*.yaml`.
 
 ## 6. Бот в Telegram

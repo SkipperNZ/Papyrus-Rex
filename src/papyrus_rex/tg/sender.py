@@ -1,5 +1,5 @@
-"""Отправка в Telegram (§7): только sendMessage (Bot API), без polling.
-Rate limit ~1 msg/3s per канал, retry с уважением retry_after при 429."""
+"""Отправка в Telegram: только sendMessage (Bot API), без polling.
+Лимит — не чаще одного сообщения в секунду на чат, retry учитывает retry_after."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 
 API_BASE = "https://api.telegram.org"
 REQUEST_TIMEOUT = 30.0
-MIN_INTERVAL_SECONDS = 3.0
+MIN_INTERVAL_SECONDS = 1.05
 MAX_RATE_LIMIT_ATTEMPTS = 3
 
 
