@@ -16,6 +16,7 @@ def _item_row(tmp_path):
             title="Paper",
             abstract="abstract text",
             published_at=datetime(2026, 8, 1, tzinfo=UTC),
+            extra={"authors": ["Stored Author"]},
         ),
     )
     repo.register_new_topic_items(conn, "topic", [item_id])
@@ -39,7 +40,13 @@ async def test_full_article_is_extracted_and_cached(tmp_path, monkeypatch):
     async def fake_download(client, url):
         calls.append(url)
         body = " ".join(["full technical article text"] * 100)
-        return f"<html><body><article><p>{body}</p></article></body></html>", url
+        return (
+            '<html><head><meta name="citation_author" content="Ada Researcher">'
+            '<meta name="citation_author" content="Lin Scientist"></head>'
+            '<body><span class="ltx_personname">Arxiv Author</span>'
+            f"<article><p>{body}</p></article></body></html>",
+            url,
+        )
 
     monkeypatch.setattr(article_reader, "_download_html", fake_download)
 
@@ -48,6 +55,8 @@ async def test_full_article_is_extracted_and_cached(tmp_path, monkeypatch):
 
     assert first.quality == "full"
     assert len(first.text) == 2000
+    assert "Authors: Stored Author, Ada Researcher, Lin Scientist, Arxiv Author" in first.text
+    assert "Article body:" in first.text
     assert second.text == first.text
     assert calls == ["https://arxiv.org/html/2608.12345"]
 
@@ -62,6 +71,8 @@ async def test_fetch_failure_falls_back_to_abstract_and_summary(tmp_path, monkey
     context = await article_reader.load_article_context(conn, item, 5000)
 
     assert context.quality == "abstract"
+    assert context.text.startswith(article_reader.CONTEXT_MARKER)
+    assert "Authors: Stored Author" in context.text
     assert "abstract text" in context.text
     assert "overview" in context.text
     cached = repo.get_article_context(conn, item["id"])

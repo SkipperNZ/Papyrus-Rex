@@ -134,6 +134,7 @@ def _entry_published_at(entry) -> datetime:
 def _to_raw_item(source_name: str, entry, published_at: datetime) -> RawItem:
     external_id = strip_version(entry.id.rsplit("/", 1)[-1])
     categories = [tag["term"] for tag in entry.get("tags", [])]
+    authors = [author.get("name") for author in entry.get("authors", []) if author.get("name")]
     return RawItem(
         source=source_name,
         external_id=external_id,
@@ -141,5 +142,5 @@ def _to_raw_item(source_name: str, entry, published_at: datetime) -> RawItem:
         title=" ".join(entry.title.split()),
         abstract=entry.get("summary"),
         published_at=published_at,
-        extra={"categories": categories},
+        extra={"categories": categories, "authors": authors},
     )

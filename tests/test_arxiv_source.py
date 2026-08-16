@@ -59,6 +59,14 @@ async def test_fetch_extracts_categories(monkeypatch, sample_xml):
     result = await source.fetch(since=datetime(2000, 1, 1, tzinfo=UTC), state=state)
 
     assert all("cs.SE" in item.extra["categories"] for item in result.items)
+    assert result.items[0].extra["authors"] == [
+        "Hao He",
+        "Shyam Agarwal",
+        "Yegor Denisov-Blanch",
+        "Pavel Azaletskiy",
+        "Sanmi Koyejo",
+        "Bogdan Vasilescu",
+    ]
 
 
 async def test_fetch_checkpoints_and_resumes_pagination(monkeypatch, sample_xml):
