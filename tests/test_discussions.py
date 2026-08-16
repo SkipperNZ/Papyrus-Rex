@@ -89,6 +89,26 @@ def test_direct_comment_resolves_article_and_is_idempotently_persisted(tmp_path)
     assert question["user_name"] == "reader"
 
 
+def test_anonymous_admin_comment_uses_sender_chat_identity(tmp_path):
+    instance, _ = _instance(tmp_path)
+    update = _comment(root=_root())
+    update["message"]["from"] = {
+        "id": 1_087_968_824,
+        "is_bot": True,
+        "username": "GroupAnonymousBot",
+    }
+    update["message"]["sender_chat"] = {
+        "id": -2001,
+        "type": "supergroup",
+        "title": "Digest Chats",
+    }
+
+    assert discussions.ingest_update([instance], update, Settings(_env_file=None))
+    question = repo.get_pending_discussion_questions(instance.conn)[0]
+    assert question["user_id"] is None
+    assert question["user_name"] == "Digest Chats"
+
+
 def test_followup_without_embedded_root_uses_saved_thread(tmp_path):
     instance, item_id = _instance(tmp_path)
     settings = Settings(_env_file=None)

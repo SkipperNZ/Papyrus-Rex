@@ -246,7 +246,10 @@ def resolve_thread(instances: list[DiscussionInstance], message: dict) -> Resolv
 
 def ingest_update(instances: list[DiscussionInstance], update: dict, settings: Settings) -> bool:
     message = update.get("message")
-    if not message or message.get("from", {}).get("is_bot"):
+    if not message:
+        return False
+    sender_chat = message.get("sender_chat") or {}
+    if message.get("from", {}).get("is_bot") and not sender_chat:
         return False
     resolved = resolve_thread(instances, message)
     if not resolved or _automatic_forward(message):
@@ -256,8 +259,9 @@ def ingest_update(instances: list[DiscussionInstance], update: dict, settings: S
     if not text:
         return False
     text = text[: settings.discussion_max_question_chars]
-    sender = message.get("from") or {}
-    sender_chat = message.get("sender_chat") or {}
+    # Anonymous administrators are represented by Telegram's service bot in
+    # ``from`` and carry their real posting identity in ``sender_chat``.
+    sender = {} if sender_chat else (message.get("from") or {})
     user_name = sender.get("username") or " ".join(
         part for part in (sender.get("first_name"), sender.get("last_name")) if part
     )
