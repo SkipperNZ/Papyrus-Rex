@@ -138,3 +138,24 @@ def test_dashboard_snapshot_is_consistent_and_not_wal(tmp_path):
         assert snapshot.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
     finally:
         snapshot.close()
+
+
+def test_mark_posted_registers_every_message_chunk_for_discussions(tmp_path):
+    conn = db.connect(tmp_path / "test.db")
+    item_id, _ = repo.upsert_item(conn, _raw_item())
+    repo.register_new_topic_items(conn, "topic", [item_id])
+    repo.mark_posted(
+        conn,
+        "topic",
+        item_id,
+        None,
+        [10, 11],
+        datetime(2026, 8, 16, tzinfo=UTC),
+        "@channel",
+    )
+
+    rows = conn.execute(
+        "SELECT message_id, part_no, channel_chat_id FROM topic_item_messages ORDER BY part_no"
+    ).fetchall()
+    assert [(row["message_id"], row["part_no"]) for row in rows] == [(10, 0), (11, 1)]
+    assert {row["channel_chat_id"] for row in rows} == {"@channel"}

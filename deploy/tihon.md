@@ -37,3 +37,8 @@ therefore publish only new items scoring 8 or higher.
 RSS feeds only expose the history retained by each publisher. Therefore a
 365-day window is complete for APIs that retain history (arXiv, HF Daily Papers,
 HN search) but best-effort for RSS/Atom.
+
+Article questions for AICR and Tihon are consumed by one shared
+`papyrus-rex-discussions.service`, because Telegram allows only one reliable
+`getUpdates` consumer per bot token. Routing still writes each conversation to
+the matching isolated project database. See `docs/discussions.md`.

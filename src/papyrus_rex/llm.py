@@ -118,3 +118,33 @@ async def call_json[T: BaseModel](
     raise LlmError(
         f"LLM call for {response_model.__name__} failed after retry: {last_error}"
     ) from last_error
+
+
+async def call_text(
+    *,
+    model: str,
+    api_key: str | None,
+    api_base: str | None,
+    messages: list[dict],
+    max_tokens: int = 1000,
+) -> str:
+    """Call an LLM for a non-JSON conversational answer with bounded retries."""
+    last_error: Exception | None = None
+    for attempt in range(2):
+        try:
+            response = await _acompletion(
+                model=model,
+                api_key=api_key,
+                api_base=api_base,
+                messages=messages,
+                max_tokens=max_tokens,
+            )
+            content = (response.choices[0].message.content or "").strip()
+            if content:
+                return content
+            last_error = ValueError("empty response")
+        except Exception as exc:  # noqa: BLE001 - normalized to LlmError below
+            last_error = exc
+        logger.warning("LLM text call failed (attempt %d): %s", attempt + 1, last_error)
+
+    raise LlmError(f"LLM text call failed after retry: {last_error}") from last_error

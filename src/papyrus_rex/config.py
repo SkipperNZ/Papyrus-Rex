@@ -25,8 +25,14 @@ class Settings(BaseSettings):
     llm_base_url: str | None = None
     llm_judge_model: str = "openai/gpt-5.6-luna"
     llm_summary_model: str = "openai/gpt-5.6-luna"
+    llm_chat_model: str = "openai/gpt-5.6-luna"
     llm_call_budget: int = 300
     llm_concurrency: int = Field(default=1, ge=1, le=20)
+    discussion_instances_file: str | None = None
+    discussion_poll_timeout: int = Field(default=30, ge=5, le=50)
+    discussion_history_messages: int = Field(default=12, ge=0, le=50)
+    discussion_max_question_chars: int = Field(default=3000, ge=100, le=10000)
+    article_context_max_chars: int = Field(default=60000, ge=3000, le=200000)
     healthcheck_url: str | None = None
     dedup_fuzzy_enabled: bool = False
 

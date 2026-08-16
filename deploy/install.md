@@ -212,3 +212,18 @@ DEDUP_FUZZY_ENABLED=true
 контентом). Это ожидаемый компромисс fuzzy-подхода: версионные заголовки
 ("vN" vs "vN+1", "rc2" vs "rc3") рискуют схлопнуться как дубли, хотя это разный
 контент. Включать обдуманно, следить за логами первую неделю после включения.
+
+## 14. Вопросы к статьям в Telegram
+
+Для диалогов под постами нужен один общий long-poller на токен бота:
+
+```bash
+sudo install -d -o prex -g prex /var/lib/papyrus-rex/discussions
+sudo cp deploy/papyrus-rex-discussions.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now papyrus-rex-discussions.service
+```
+
+Перед проверкой вручную привязать discussion group к каждому каналу и добавить
+бота администратором группы. Полная настройка и формат multi-instance YAML — в
+[`docs/discussions.md`](../docs/discussions.md).

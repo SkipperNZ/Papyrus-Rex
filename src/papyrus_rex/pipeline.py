@@ -288,7 +288,15 @@ async def _posting_stage(
             report.errors.append(f"post:{topic.id}:{item_id}: {exc}")
             continue
 
-        repo.mark_posted(conn, topic.id, item_id, summary, message_ids[0], datetime.now(UTC))
+        repo.mark_posted(
+            conn,
+            topic.id,
+            item_id,
+            summary,
+            message_ids,
+            datetime.now(UTC),
+            topic.telegram_chat_id,
+        )
         report.posted.append(PostedItem(topic.id, item_id, item_row["title"], message_ids[0]))
 
 

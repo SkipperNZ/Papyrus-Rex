@@ -92,3 +92,28 @@ async def test_throttle_sleeps_when_called_again_too_soon(monkeypatch):
     await sender._throttle("-100")
 
     assert sleeps == [pytest.approx(0.25)]
+
+
+async def test_send_plain_reply_passes_reply_parameters(monkeypatch):
+    sender = TelegramSender("token")
+    captured = {}
+
+    async def fake_post(self, client, chat_id, text, options=None):
+        captured.update(chat_id=chat_id, text=text, options=options)
+        return FakeResponse(200, {"ok": True, "result": {"message_id": 77}})
+
+    monkeypatch.setattr(TelegramSender, "_post", fake_post)
+
+    message_id = await sender.send(
+        -100,
+        "answer <plain>",
+        reply_to_message_id=12,
+        parse_mode=None,
+    )
+
+    assert message_id == 77
+    assert captured["options"]["parse_mode"] is None
+    assert captured["options"]["reply_parameters"] == {
+        "message_id": 12,
+        "allow_sending_without_reply": True,
+    }

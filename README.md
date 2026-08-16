@@ -17,6 +17,8 @@
 - **Суммаризация**: TL;DR + конкретный блок «Как мы можем применить это у себя».
 - **Доставка в Telegram**: `stream` (постим сразу) или `digest` (раз в день,
   топ-N с полной выжимкой + хвост остальных ссылками).
+- **Диалог под постом**: бот отвечает в discussion thread с контекстом полного
+  текста статьи и сохраняет историю разговора в SQLite.
 - Идемпотентность на всех уровнях, изоляция ошибок (один упавший источник/статья
   не валит прогон), throttle без внешнего планировщика.
 
@@ -35,7 +37,7 @@ cp .env.example .env        # заполнить секреты (см. ниже)
 | `TELEGRAM_BOT_TOKEN` | для постинга | токен бота от @BotFather |
 | `LLM_API_KEY` | для judge/summarize | ключ провайдера (например, OpenRouter) |
 | `LLM_BASE_URL` | нет | кастомный endpoint (для OpenRouter/Ollama/self-host) |
-| `LLM_JUDGE_MODEL`, `LLM_SUMMARY_MODEL` | нет | строка модели litellm |
+| `LLM_JUDGE_MODEL`, `LLM_SUMMARY_MODEL`, `LLM_CHAT_MODEL` | нет | строки моделей litellm |
 | `LLM_CALL_BUDGET` | нет (дефолт 300) | лимит LLM-вызовов за один прогон |
 | `LLM_CONCURRENCY` | нет (дефолт 1) | параллельные judge/summary-вызовы (1-20) |
 | `HEALTHCHECK_URL` | нет | пинг healthchecks.io в конце `run-once` |
@@ -62,6 +64,7 @@ uv run prex run-once --dry-run          # первый прогон: бэкфи�
 uv run prex run-once --topic <id>       # прогнать одну тему по-настоящему
 uv run prex digest --topic <id>         # собрать и отправить дайджест (mode: digest)
 uv run prex stats --days 7              # счётчики по статусам
+uv run prex discussions                 # long-poller вопросов под постами
 ```
 
 ## CLI
@@ -72,6 +75,7 @@ uv run prex stats --days 7              # счётчики по статусам
 | `prex digest [--topic X]` | собрать и отправить дайджест (без `--topic` — все темы с `mode: digest`) |
 | `prex stats [--topic X] [--days N]` | счётчики item'ов по статусам за последние N дней |
 | `prex test-post --topic X` | тестовое сообщение в канал темы |
+| `prex discussions` | отвечать на вопросы в привязанных группах обсуждений; настройка в [docs/discussions.md](docs/discussions.md) |
 
 ## Разработка
 

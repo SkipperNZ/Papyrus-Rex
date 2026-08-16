@@ -128,3 +128,39 @@ async def test_call_json_wraps_network_errors_as_llm_error(monkeypatch):
             messages=[{"role": "user", "content": "x"}],
             response_model=Verdict,
         )
+
+
+async def test_call_text_returns_non_empty_answer(monkeypatch):
+    async def fake_acompletion(**kwargs):
+        return FakeResponse("  grounded answer  ")
+
+    monkeypatch.setattr(llm, "_acompletion", fake_acompletion)
+
+    result = await llm.call_text(
+        model="m",
+        api_key="k",
+        api_base=None,
+        messages=[{"role": "user", "content": "question"}],
+    )
+
+    assert result == "grounded answer"
+
+
+async def test_call_text_retries_empty_answer_then_fails(monkeypatch):
+    calls = 0
+
+    async def fake_acompletion(**kwargs):
+        nonlocal calls
+        calls += 1
+        return FakeResponse("  ")
+
+    monkeypatch.setattr(llm, "_acompletion", fake_acompletion)
+
+    with pytest.raises(llm.LlmError, match="empty response"):
+        await llm.call_text(
+            model="m",
+            api_key="k",
+            api_base=None,
+            messages=[{"role": "user", "content": "question"}],
+        )
+    assert calls == 2

@@ -13,6 +13,7 @@ import typer
 from papyrus_rex import db, healthcheck, repo
 from papyrus_rex.config import ConfigError, load_settings, load_topics
 from papyrus_rex.digest import run_digest
+from papyrus_rex.discussions import run_discussion_bot
 from papyrus_rex.pipeline import run_once
 
 # регистрация источников (заполняет SOURCE_REGISTRY на импорте)
@@ -235,6 +236,17 @@ def dashboard_snapshot_cmd() -> None:
     finally:
         conn.close()
     typer.echo("Dashboard snapshot updated.")
+
+
+@app.command("discussions")
+def discussions_cmd() -> None:
+    """Long-poll Telegram comments and answer questions about posted articles."""
+    _setup_logging()
+    settings = load_settings()
+    try:
+        asyncio.run(run_discussion_bot(settings))
+    except KeyboardInterrupt:
+        typer.echo("Discussion poller stopped.")
 
 
 @app.command("stats")

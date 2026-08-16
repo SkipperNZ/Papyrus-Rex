@@ -287,14 +287,21 @@ def mark_posted(
     topic: str,
     item_id: int,
     summary: Summary | None,
-    tg_message_id: int,
+    tg_message_ids: int | list[int],
     posted_at: datetime,
+    channel_chat_id: str | None = None,
+    *,
+    map_discussion: bool = True,
 ) -> None:
     """Одна транзакция: status -> posted + summary_json + tg_message_id + posted_at.
     Идемпотентность постинга строится на этом — при сбое между summarize и send
     статус остаётся 'pending_post', следующий прогон просто повторит попытку.
     summary=None — для хвостовых item'ов дайджеста, попавших туда только ссылкой,
     без собственной суммаризации."""
+    message_ids = [tg_message_ids] if isinstance(tg_message_ids, int) else tg_message_ids
+    if not message_ids:
+        raise ValueError("tg_message_ids must not be empty")
+
     with conn:
         conn.execute(
             """
@@ -304,11 +311,277 @@ def mark_posted(
             """,
             (
                 summary.model_dump_json() if summary else None,
-                tg_message_id,
+                message_ids[0],
                 posted_at.isoformat(),
                 topic,
                 item_id,
             ),
+        )
+        if map_discussion:
+            conn.executemany(
+                """
+                INSERT INTO topic_item_messages
+                    (topic, item_id, channel_chat_id, message_id, part_no, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(topic, item_id, message_id) DO UPDATE SET
+                    channel_chat_id = excluded.channel_chat_id,
+                    part_no = excluded.part_no
+                """,
+                [
+                    (
+                        topic,
+                        item_id,
+                        channel_chat_id,
+                        message_id,
+                        part_no,
+                        posted_at.isoformat(),
+                    )
+                    for part_no, message_id in enumerate(message_ids)
+                ],
+            )
+
+
+def find_posted_item_candidates(conn: sqlite3.Connection, message_id: int) -> list[sqlite3.Row]:
+    """Return article posts whose channel message id matches a discussion forward."""
+    return conn.execute(
+        """
+        SELECT m.topic, m.item_id, m.channel_chat_id, m.message_id,
+               i.*, ti.relevance, ti.summary_json
+        FROM topic_item_messages m
+        JOIN items i ON i.id = m.item_id
+        JOIN topic_items ti ON ti.topic = m.topic AND ti.item_id = m.item_id
+        WHERE m.message_id = ? AND ti.status = 'posted'
+        ORDER BY m.part_no
+        """,
+        (message_id,),
+    ).fetchall()
+
+
+def save_discussion_thread(
+    conn: sqlite3.Connection,
+    *,
+    chat_id: int,
+    thread_id: int,
+    topic: str,
+    item_id: int,
+    channel_chat_id: str | None,
+    channel_message_id: int,
+    created_at: datetime | None = None,
+) -> None:
+    created_at = created_at or datetime.now(UTC)
+    with conn:
+        conn.execute(
+            """
+            INSERT INTO discussion_threads
+                (chat_id, thread_id, topic, item_id, channel_chat_id,
+                 channel_message_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(chat_id, thread_id) DO NOTHING
+            """,
+            (
+                chat_id,
+                thread_id,
+                topic,
+                item_id,
+                channel_chat_id,
+                channel_message_id,
+                created_at.isoformat(),
+            ),
+        )
+
+
+def get_discussion_thread(
+    conn: sqlite3.Connection, chat_id: int, thread_id: int
+) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM discussion_threads WHERE chat_id = ? AND thread_id = ?",
+        (chat_id, thread_id),
+    ).fetchone()
+
+
+def save_discussion_question(
+    conn: sqlite3.Connection,
+    *,
+    chat_id: int,
+    message_id: int,
+    thread_id: int,
+    topic: str,
+    item_id: int,
+    user_id: int | None,
+    user_name: str | None,
+    text: str,
+    reply_to_message_id: int | None,
+    created_at: datetime,
+) -> bool:
+    """Persist a question before acknowledging its Telegram update."""
+    with conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO discussion_messages
+                (chat_id, message_id, thread_id, topic, item_id, role,
+                 user_id, user_name, text, reply_to_message_id, status, created_at)
+            VALUES (?, ?, ?, ?, ?, 'user', ?, ?, ?, ?, 'pending', ?)
+            ON CONFLICT(chat_id, message_id) DO NOTHING
+            """,
+            (
+                chat_id,
+                message_id,
+                thread_id,
+                topic,
+                item_id,
+                user_id,
+                user_name,
+                text,
+                reply_to_message_id,
+                created_at.isoformat(),
+            ),
+        )
+    return cursor.rowcount == 1
+
+
+def get_pending_discussion_questions(
+    conn: sqlite3.Connection, max_attempts: int = 3
+) -> list[sqlite3.Row]:
+    return conn.execute(
+        """
+        SELECT * FROM discussion_messages
+        WHERE role = 'user' AND status = 'pending' AND attempt_count < ?
+        ORDER BY created_at, message_id
+        """,
+        (max_attempts,),
+    ).fetchall()
+
+
+def get_discussion_history(
+    conn: sqlite3.Connection,
+    chat_id: int,
+    thread_id: int,
+    *,
+    before_message_id: int,
+    limit: int,
+) -> list[sqlite3.Row]:
+    rows = conn.execute(
+        """
+        SELECT role, text, created_at
+        FROM discussion_messages
+        WHERE chat_id = ? AND thread_id = ? AND status IN ('answered', 'sent')
+          AND message_id <> ?
+        ORDER BY created_at DESC, message_id DESC
+        LIMIT ?
+        """,
+        (chat_id, thread_id, before_message_id, limit),
+    ).fetchall()
+    return list(reversed(rows))
+
+
+def get_discussion_item(conn: sqlite3.Connection, topic: str, item_id: int) -> sqlite3.Row:
+    row = conn.execute(
+        """
+        SELECT i.*, ti.relevance, ti.judge_reason, ti.summary_json
+        FROM items i
+        JOIN topic_items ti ON ti.item_id = i.id
+        WHERE ti.topic = ? AND i.id = ?
+        """,
+        (topic, item_id),
+    ).fetchone()
+    if row is None:
+        raise LookupError(f"discussion item not found: {topic}/{item_id}")
+    return row
+
+
+def save_discussion_answer_draft(
+    conn: sqlite3.Connection, chat_id: int, message_id: int, answer_text: str
+) -> None:
+    with conn:
+        conn.execute(
+            "UPDATE discussion_messages SET answer_text = ?, error_text = NULL "
+            "WHERE chat_id = ? AND message_id = ?",
+            (answer_text, chat_id, message_id),
+        )
+
+
+def mark_discussion_answered(
+    conn: sqlite3.Connection,
+    question: sqlite3.Row,
+    answer_message_id: int,
+    answer_text: str,
+    answered_at: datetime | None = None,
+) -> None:
+    answered_at = answered_at or datetime.now(UTC)
+    with conn:
+        conn.execute(
+            """
+            UPDATE discussion_messages
+            SET status = 'answered', answer_text = ?, answered_at = ?, error_text = NULL
+            WHERE chat_id = ? AND message_id = ?
+            """,
+            (answer_text, answered_at.isoformat(), question["chat_id"], question["message_id"]),
+        )
+        conn.execute(
+            """
+            INSERT INTO discussion_messages
+                (chat_id, message_id, thread_id, topic, item_id, role,
+                 text, reply_to_message_id, status, created_at, answered_at)
+            VALUES (?, ?, ?, ?, ?, 'assistant', ?, ?, 'sent', ?, ?)
+            ON CONFLICT(chat_id, message_id) DO NOTHING
+            """,
+            (
+                question["chat_id"],
+                answer_message_id,
+                question["thread_id"],
+                question["topic"],
+                question["item_id"],
+                answer_text,
+                question["message_id"],
+                answered_at.isoformat(),
+                answered_at.isoformat(),
+            ),
+        )
+
+
+def mark_discussion_attempt_failed(
+    conn: sqlite3.Connection, chat_id: int, message_id: int, error: str
+) -> None:
+    with conn:
+        conn.execute(
+            """
+            UPDATE discussion_messages
+            SET attempt_count = attempt_count + 1, error_text = ?
+            WHERE chat_id = ? AND message_id = ?
+            """,
+            (error, chat_id, message_id),
+        )
+
+
+def get_article_context(conn: sqlite3.Connection, item_id: int) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM article_contexts WHERE item_id = ?", (item_id,)).fetchone()
+
+
+def save_article_context(
+    conn: sqlite3.Connection,
+    *,
+    item_id: int,
+    content: str | None,
+    source_url: str | None,
+    quality: str,
+    error_text: str | None,
+    fetched_at: datetime | None = None,
+) -> None:
+    fetched_at = fetched_at or datetime.now(UTC)
+    with conn:
+        conn.execute(
+            """
+            INSERT INTO article_contexts
+                (item_id, content, source_url, quality, fetched_at, error_text)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(item_id) DO UPDATE SET
+                content = excluded.content,
+                source_url = excluded.source_url,
+                quality = excluded.quality,
+                fetched_at = excluded.fetched_at,
+                error_text = excluded.error_text
+            """,
+            (item_id, content, source_url, quality, fetched_at.isoformat(), error_text),
         )
 
 

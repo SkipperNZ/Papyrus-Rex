@@ -1,0 +1,8 @@
+state_db_path: /state/discussions.db
+instances:
+  - id: aicr
+    db_path: /aicr-data/prex.db
+    topics_path: /aicr-config/topics.yaml
+  - id: tihon
+    db_path: /tihon-data/prex.db
+    topics_path: /tihon-config/topics.yaml

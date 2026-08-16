@@ -52,11 +52,19 @@ async def build_and_send_digest(
             continue
 
         text = format_post(item_row, item_row["relevance"], summary)
-        message_id = None
+        message_ids = []
         for chunk in split_message(text):
-            message_id = await sender.send(topic.telegram_chat_id, chunk)
+            message_ids.append(await sender.send(topic.telegram_chat_id, chunk))
 
-        repo.mark_posted(conn, topic.id, item_row["id"], summary, message_id, now)
+        repo.mark_posted(
+            conn,
+            topic.id,
+            item_row["id"],
+            summary,
+            message_ids,
+            now,
+            topic.telegram_chat_id,
+        )
         posted_count += 1
 
     if tail_rows:
@@ -65,7 +73,16 @@ async def build_and_send_digest(
             tail_message_id = await sender.send(topic.telegram_chat_id, chunk)
 
         for item_row in tail_rows:
-            repo.mark_posted(conn, topic.id, item_row["id"], None, tail_message_id, now)
+            repo.mark_posted(
+                conn,
+                topic.id,
+                item_row["id"],
+                None,
+                tail_message_id,
+                now,
+                topic.telegram_chat_id,
+                map_discussion=False,
+            )
         posted_count += len(tail_rows)
 
     return posted_count
