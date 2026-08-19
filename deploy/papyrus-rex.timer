@@ -8,7 +8,9 @@ Description=Run Papyrus Rex every 2 hours (10:00-20:00, тихие часы 22:0
 # поведение, что и после выключения хоста — см. вопрос про отключение света).
 OnCalendar=*-*-* 10,12,14,16,18,20:00
 RandomizedDelaySec=300
-Persistent=true
+# Do not catch up a missed daytime tick immediately after a night/early-morning
+# reboot. The next scheduled run reads the source watermark and collects the gap.
+Persistent=false
 
 [Install]
 WantedBy=timers.target

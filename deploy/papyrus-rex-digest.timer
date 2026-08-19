@@ -3,7 +3,9 @@ Description=Run Papyrus Rex digest daily at 10:05 (после конца тих�
 
 [Timer]
 OnCalendar=*-*-* 10:05
-Persistent=true
+# A missed digest waits for the next scheduled daytime slot instead of being sent
+# immediately after an off-hours reboot.
+Persistent=false
 
 [Install]
 WantedBy=timers.target
