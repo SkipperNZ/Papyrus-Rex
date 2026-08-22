@@ -167,7 +167,7 @@ async def test_pending_question_is_answered_and_history_is_stored(tmp_path, monk
         return ArticleContext("full article", "full", item_row["url"])
 
     async def fake_call_text(**kwargs):
-        assert kwargs["model"] == settings.llm_chat_model
+        assert kwargs["endpoints"][0].model == settings.llm_chat_model
         return "Проверяли task success."
 
     class FakeSender:

@@ -29,14 +29,26 @@ sudo -u prex docker build -t papyrus-rex:latest .
 sudo install -m 640 -o root -g prex /dev/null /etc/papyrus-rex.env
 sudo tee /etc/papyrus-rex.env > /dev/null <<'EOF'
 TELEGRAM_BOT_TOKEN=<токен от @BotFather>
-LLM_API_KEY=<ключ OpenRouter>
-LLM_BASE_URL=https://openrouter.ai/api/v1
-LLM_JUDGE_MODEL=openai/gpt-5.6-luna
-LLM_SUMMARY_MODEL=openai/gpt-5.6-luna
+LLM_PRIMARY_API_KEY=<ключ локального Qwen>
+LLM_PRIMARY_BASE_URL=http://<адрес ПК с Qwen>:30000/v1
+LLM_PRIMARY_MODEL=openai/qwen38-nvfp4-long
+LLM_PRIMARY_TIMEOUT_SECONDS=300
+LLM_PRIMARY_CONNECT_TIMEOUT_SECONDS=5
+LLM_FALLBACK_API_KEY=<ключ OpenRouter>
+LLM_FALLBACK_BASE_URL=https://openrouter.ai/api/v1
+LLM_FALLBACK_MODEL=openai/gpt-5.6-luna
+LLM_FALLBACK_TIMEOUT_SECONDS=300
+LLM_FALLBACK_CONNECT_TIMEOUT_SECONDS=10
 LLM_CALL_BUDGET=300
 LLM_CONCURRENCY=1
 EOF
 ```
+
+Failover применяется ко всем трём видам вызовов: judge, summary и chat. При network/API
+ошибке основной endpoint не повторяется до полного request timeout: сервис сразу
+переходит на fallback. Невалидный JSON сначала один раз исправляется на той же модели,
+после чего также используется fallback. Ключи хранятся только в
+`/etc/papyrus-rex.env` и не добавляются в Git.
 
 Права `640 root:prex` — `prex` может читать, никто кроме root не может писать.
 

@@ -47,9 +47,7 @@ def build_judge_prompt(topic: Topic, item_row: Any) -> list[dict]:
 async def judge_item(topic: Topic, item_row: Any, settings: Settings) -> Verdict:
     messages = build_judge_prompt(topic, item_row)
     return await llm.call_json(
-        model=settings.llm_judge_model,
-        api_key=settings.llm_api_key,
-        api_base=settings.llm_base_url,
+        endpoints=settings.llm_endpoints(settings.llm_judge_model),
         messages=messages,
         response_model=Verdict,
         max_tokens=400,

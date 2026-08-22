@@ -350,9 +350,7 @@ async def _answer_question(
             limit=settings.discussion_history_messages,
         )
         answer = await llm.call_text(
-            model=settings.llm_chat_model,
-            api_key=settings.llm_api_key,
-            api_base=settings.llm_base_url,
+            endpoints=settings.llm_endpoints(settings.llm_chat_model),
             messages=build_answer_messages(
                 instance.topics[question["topic"]],
                 item_row,

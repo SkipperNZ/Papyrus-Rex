@@ -35,13 +35,20 @@ cp .env.example .env        # заполнить секреты (см. ниже)
 |---|---|---|
 | `DB_PATH` | нет (дефолт `prex.db`) | путь к SQLite-базе |
 | `TELEGRAM_BOT_TOKEN` | для постинга | токен бота от @BotFather |
-| `LLM_API_KEY` | для judge/summarize | ключ провайдера (например, OpenRouter) |
-| `LLM_BASE_URL` | нет | кастомный endpoint (для OpenRouter/Ollama/self-host) |
-| `LLM_JUDGE_MODEL`, `LLM_SUMMARY_MODEL`, `LLM_CHAT_MODEL` | нет | строки моделей litellm |
+| `LLM_PRIMARY_MODEL`, `LLM_PRIMARY_BASE_URL`, `LLM_PRIMARY_API_KEY` | для LLM-вызовов | основная модель и её OpenAI-compatible endpoint |
+| `LLM_FALLBACK_MODEL`, `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY` | нет | резервная модель; вызывается при ошибке или невалидном ответе основной |
+| `LLM_PRIMARY_TIMEOUT_SECONDS`, `LLM_FALLBACK_TIMEOUT_SECONDS` | нет (дефолт 300) | полный timeout одного LLM-запроса |
+| `LLM_PRIMARY_CONNECT_TIMEOUT_SECONDS`, `LLM_FALLBACK_CONNECT_TIMEOUT_SECONDS` | нет (5/10) | timeout подключения; позволяет быстро перейти на fallback |
 | `LLM_CALL_BUDGET` | нет (дефолт 300) | лимит LLM-вызовов за один прогон |
 | `LLM_CONCURRENCY` | нет (дефолт 1) | параллельные judge/summary-вызовы (1-20) |
 | `HEALTHCHECK_URL` | нет | пинг healthchecks.io в конце `run-once` |
 | `DEDUP_FUZZY_ENABLED` | нет (дефолт `false`) | доп. ветка дедупа по схожести заголовков |
+
+Основной и резервный профили применяются к judge, summary и ответам в обсуждениях.
+Если основной endpoint недоступен, вернул API/network error, пустой ответ или дважды
+не прошёл JSON-валидацию, вызов автоматически повторяется на fallback. Старые
+`LLM_API_KEY`, `LLM_BASE_URL` и task-specific `LLM_*_MODEL` пока поддерживаются как
+single-endpoint режим для обратной совместимости.
 
 ### 2. Настроить тему в `config/topics.yaml`
 

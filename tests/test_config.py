@@ -1,6 +1,6 @@
 import pytest
 
-from papyrus_rex.config import ConfigError, load_topics
+from papyrus_rex.config import ConfigError, Settings, load_topics
 from papyrus_rex.sources import (  # noqa: F401 — регистрируют источники в SOURCE_REGISTRY
     arxiv,
     hackernews,
@@ -75,3 +75,40 @@ topics:
     )
     with pytest.raises(ConfigError, match="дублирующиеся"):
         load_topics(path)
+
+
+def test_settings_build_primary_and_fallback_llm_route():
+    settings = Settings(
+        _env_file=None,
+        llm_primary_model="openai/local-qwen",
+        llm_primary_base_url="http://local.test/v1",
+        llm_primary_api_key="local-key",
+        llm_fallback_model="openai/fallback",
+        llm_fallback_base_url="https://fallback.test/v1",
+        llm_fallback_api_key="fallback-key",
+    )
+
+    endpoints = settings.llm_endpoints("unused/legacy")
+
+    assert [endpoint.name for endpoint in endpoints] == ["primary", "fallback"]
+    assert [endpoint.model for endpoint in endpoints] == [
+        "openai/local-qwen",
+        "openai/fallback",
+    ]
+    assert endpoints[0].connect_timeout_seconds == 5
+    assert endpoints[1].api_key == "fallback-key"
+
+
+def test_settings_keep_legacy_single_endpoint_compatible():
+    settings = Settings(
+        _env_file=None,
+        llm_api_key="legacy-key",
+        llm_base_url="https://legacy.test/v1",
+    )
+
+    endpoints = settings.llm_endpoints("legacy/model")
+
+    assert len(endpoints) == 1
+    assert endpoints[0].name == "legacy"
+    assert endpoints[0].model == "legacy/model"
+    assert endpoints[0].api_key == "legacy-key"

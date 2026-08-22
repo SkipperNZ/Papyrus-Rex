@@ -48,8 +48,8 @@ def test_build_summary_prompt_handles_missing_abstract():
 async def test_summarize_item_calls_llm_and_returns_summary(monkeypatch):
     captured = {}
 
-    async def fake_call_json(*, model, api_key, api_base, messages, response_model, max_tokens):
-        captured["model"] = model
+    async def fake_call_json(*, endpoints, messages, response_model, max_tokens):
+        captured["endpoints"] = endpoints
         captured["response_model"] = response_model
         return Summary(overview="o", tldr=["a", "b"], how_to_apply="c")
 
@@ -59,7 +59,7 @@ async def test_summarize_item_calls_llm_and_returns_summary(monkeypatch):
     summary = await summarize_item(_topic(), _row(), settings)
 
     assert summary.tldr == ["a", "b"]
-    assert captured["model"] == "test/summary-model"
+    assert captured["endpoints"][0].model == "test/summary-model"
     assert captured["response_model"] is Summary
 
 

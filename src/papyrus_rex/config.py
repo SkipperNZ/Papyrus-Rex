@@ -8,6 +8,7 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from papyrus_rex.llm import LlmEndpoint
 from papyrus_rex.models import Topic
 
 DEFAULT_TOPICS_PATH = Path("config/topics.yaml")
@@ -21,6 +22,19 @@ class Settings(BaseSettings):
     db_path: str = "prex.db"
     dashboard_db_path: str | None = None
     telegram_bot_token: str | None = None
+    llm_primary_api_key: str | None = None
+    llm_primary_base_url: str | None = None
+    llm_primary_model: str | None = None
+    llm_primary_timeout_seconds: float = Field(default=300, gt=0, le=1800)
+    llm_primary_connect_timeout_seconds: float = Field(default=5, gt=0, le=60)
+    llm_fallback_api_key: str | None = None
+    llm_fallback_base_url: str | None = None
+    llm_fallback_model: str | None = None
+    llm_fallback_timeout_seconds: float = Field(default=300, gt=0, le=1800)
+    llm_fallback_connect_timeout_seconds: float = Field(default=10, gt=0, le=60)
+
+    # Legacy single-endpoint settings. They remain supported so existing local
+    # installations do not break before their environment file is migrated.
     llm_api_key: str | None = None
     llm_base_url: str | None = None
     llm_judge_model: str = "openai/gpt-5.6-luna"
@@ -35,6 +49,42 @@ class Settings(BaseSettings):
     article_context_max_chars: int = Field(default=60000, ge=3000, le=200000)
     healthcheck_url: str | None = None
     dedup_fuzzy_enabled: bool = False
+
+    def llm_endpoints(self, legacy_model: str) -> tuple[LlmEndpoint, ...]:
+        """Return primary/fallback route, or the legacy single endpoint."""
+        endpoints: list[LlmEndpoint] = []
+        if self.llm_primary_model:
+            endpoints.append(
+                LlmEndpoint(
+                    name="primary",
+                    model=self.llm_primary_model,
+                    api_key=self.llm_primary_api_key,
+                    api_base=self.llm_primary_base_url,
+                    timeout_seconds=self.llm_primary_timeout_seconds,
+                    connect_timeout_seconds=self.llm_primary_connect_timeout_seconds,
+                )
+            )
+        if self.llm_fallback_model:
+            endpoints.append(
+                LlmEndpoint(
+                    name="fallback",
+                    model=self.llm_fallback_model,
+                    api_key=self.llm_fallback_api_key,
+                    api_base=self.llm_fallback_base_url,
+                    timeout_seconds=self.llm_fallback_timeout_seconds,
+                    connect_timeout_seconds=self.llm_fallback_connect_timeout_seconds,
+                )
+            )
+        if endpoints:
+            return tuple(endpoints)
+        return (
+            LlmEndpoint(
+                name="legacy",
+                model=legacy_model,
+                api_key=self.llm_api_key,
+                api_base=self.llm_base_url,
+            ),
+        )
 
 
 class TopicsFile(BaseModel):

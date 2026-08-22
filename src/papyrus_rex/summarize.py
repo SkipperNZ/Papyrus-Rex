@@ -47,9 +47,7 @@ def build_summary_prompt(topic: Topic, item_row: Any) -> list[dict]:
 async def summarize_item(topic: Topic, item_row: Any, settings: Settings) -> Summary:
     messages = build_summary_prompt(topic, item_row)
     return await llm.call_json(
-        model=settings.llm_summary_model,
-        api_key=settings.llm_api_key,
-        api_base=settings.llm_base_url,
+        endpoints=settings.llm_endpoints(settings.llm_summary_model),
         messages=messages,
         response_model=Summary,
         max_tokens=900,
