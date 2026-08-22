@@ -39,6 +39,7 @@ class LlmEndpoint:
     api_base: str | None = None
     timeout_seconds: float = 300.0
     connect_timeout_seconds: float = 5.0
+    disable_thinking: bool = False
 
 
 @dataclass
@@ -68,7 +69,11 @@ async def _acompletion(
     max_tokens: int,
     timeout_seconds: float = 300.0,
     connect_timeout_seconds: float = 5.0,
+    disable_thinking: bool = False,
 ):
+    extra_body = {"reasoning": {"enabled": False}}
+    if disable_thinking:
+        extra_body["chat_template_kwargs"] = {"enable_thinking": False}
     return await litellm.acompletion(
         model=model,
         api_key=api_key,
@@ -77,7 +82,7 @@ async def _acompletion(
         max_tokens=max_tokens,
         timeout=httpx.Timeout(timeout_seconds, connect=connect_timeout_seconds),
         max_retries=0,
-        extra_body={"reasoning": {"enabled": False}},
+        extra_body=extra_body,
     )
 
 
@@ -135,6 +140,7 @@ async def call_json[T: BaseModel](
                     max_tokens=max_tokens,
                     timeout_seconds=endpoint.timeout_seconds,
                     connect_timeout_seconds=endpoint.connect_timeout_seconds,
+                    disable_thinking=endpoint.disable_thinking,
                 )
                 content = response.choices[0].message.content or ""
             except Exception as exc:  # noqa: BLE001 — единый failover для network/API errors
@@ -207,6 +213,7 @@ async def call_text(
                     max_tokens=max_tokens,
                     timeout_seconds=endpoint.timeout_seconds,
                     connect_timeout_seconds=endpoint.connect_timeout_seconds,
+                    disable_thinking=endpoint.disable_thinking,
                 )
                 content = (response.choices[0].message.content or "").strip()
                 if content:

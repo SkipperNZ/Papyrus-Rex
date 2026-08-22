@@ -54,6 +54,26 @@ async def test_call_json_parses_valid_response(monkeypatch):
     assert result == Verdict(score=7, reason="ok")
 
 
+async def test_endpoint_can_disable_qwen_chat_template_thinking(monkeypatch):
+    async def fake_acompletion(**kwargs):
+        assert kwargs["extra_body"] == {
+            "reasoning": {"enabled": False},
+            "chat_template_kwargs": {"enable_thinking": False},
+        }
+        return FakeResponse('{"score": 7, "reason": "ok"}')
+
+    monkeypatch.setattr(llm.litellm, "acompletion", fake_acompletion)
+    endpoint = llm.LlmEndpoint("local", "openai/qwen", disable_thinking=True)
+
+    result = await llm.call_json(
+        endpoints=[endpoint],
+        messages=[{"role": "user", "content": "x"}],
+        response_model=Verdict,
+    )
+
+    assert result.score == 7
+
+
 async def test_call_json_strips_markdown_fences(monkeypatch):
     async def fake_acompletion(**kwargs):
         return FakeResponse('```json\n{"score": 3, "reason": "fenced"}\n```')

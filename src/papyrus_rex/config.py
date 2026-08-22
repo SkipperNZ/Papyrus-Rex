@@ -27,11 +27,13 @@ class Settings(BaseSettings):
     llm_primary_model: str | None = None
     llm_primary_timeout_seconds: float = Field(default=300, gt=0, le=1800)
     llm_primary_connect_timeout_seconds: float = Field(default=5, gt=0, le=60)
+    llm_primary_disable_thinking: bool = False
     llm_fallback_api_key: str | None = None
     llm_fallback_base_url: str | None = None
     llm_fallback_model: str | None = None
     llm_fallback_timeout_seconds: float = Field(default=300, gt=0, le=1800)
     llm_fallback_connect_timeout_seconds: float = Field(default=10, gt=0, le=60)
+    llm_fallback_disable_thinking: bool = False
 
     # Legacy single-endpoint settings. They remain supported so existing local
     # installations do not break before their environment file is migrated.
@@ -65,6 +67,7 @@ class Settings(BaseSettings):
                     api_base=self.llm_primary_base_url,
                     timeout_seconds=self.llm_primary_timeout_seconds,
                     connect_timeout_seconds=self.llm_primary_connect_timeout_seconds,
+                    disable_thinking=self.llm_primary_disable_thinking,
                 )
             )
         if self.llm_fallback_model:
@@ -76,6 +79,7 @@ class Settings(BaseSettings):
                     api_base=self.llm_fallback_base_url,
                     timeout_seconds=self.llm_fallback_timeout_seconds,
                     connect_timeout_seconds=self.llm_fallback_connect_timeout_seconds,
+                    disable_thinking=self.llm_fallback_disable_thinking,
                 )
             )
         if endpoints:

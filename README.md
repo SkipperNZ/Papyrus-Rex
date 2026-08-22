@@ -39,6 +39,7 @@ cp .env.example .env        # заполнить секреты (см. ниже)
 | `LLM_FALLBACK_MODEL`, `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY` | нет | резервная модель; вызывается при ошибке или невалидном ответе основной |
 | `LLM_PRIMARY_TIMEOUT_SECONDS`, `LLM_FALLBACK_TIMEOUT_SECONDS` | нет (дефолт 300) | полный timeout одного LLM-запроса |
 | `LLM_PRIMARY_CONNECT_TIMEOUT_SECONDS`, `LLM_FALLBACK_CONNECT_TIMEOUT_SECONDS` | нет (5/10) | timeout подключения; позволяет быстро перейти на fallback |
+| `LLM_PRIMARY_DISABLE_THINKING`, `LLM_FALLBACK_DISABLE_THINKING` | нет (`false`) | передать SGLang/vLLM `enable_thinking=false`; включать только для совместимого endpoint |
 | `LLM_CALL_BUDGET` | нет (дефолт 300) | лимит LLM-вызовов за один прогон |
 | `LLM_CONCURRENCY` | нет (дефолт 1) | параллельные judge/summary-вызовы (1-20) |
 | `ARTICLE_TAGGING_ENABLED` | нет (дефолт `false`) | размечать новые статьи закрытой таксономией до judge/posting |
