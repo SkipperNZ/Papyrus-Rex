@@ -71,7 +71,10 @@ async def tag_items(item_rows: list[Any], settings: Settings) -> dict[int, list[
         endpoints=settings.llm_endpoints(settings.llm_tag_model),
         messages=build_tagging_prompt(item_rows),
         response_model=TaggingResponse,
-        max_tokens=max(1200, len(item_rows) * 55),
+        # A fully tagged row can be surprisingly token-heavy for models that
+        # split snake_case tag IDs into many tokens.  Keep enough headroom for
+        # four tags per article so a valid batch is not truncated mid-JSON.
+        max_tokens=max(1200, len(item_rows) * 80),
     )
     actual_ids = [item.item_id for item in response.items]
     if len(actual_ids) != len(set(actual_ids)):
