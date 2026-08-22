@@ -273,6 +273,157 @@ def get_item_tags(conn: sqlite3.Connection, item_id: int) -> list[str]:
     ]
 
 
+_WEB_ARTICLE_COLUMNS = """
+    i.id, i.source, i.url, i.canonical_url, i.arxiv_id, i.title, i.abstract,
+    i.published_at, i.fetched_at, i.extra_json,
+    (SELECT MAX(ti.relevance) FROM topic_items ti WHERE ti.item_id = i.id) AS score,
+    (SELECT ti.topic FROM topic_items ti WHERE ti.item_id = i.id
+     ORDER BY ti.relevance IS NULL, ti.relevance DESC,
+              CASE WHEN ti.status = 'posted' THEN 0 ELSE 1 END
+     LIMIT 1) AS topic,
+    (SELECT ti.status FROM topic_items ti WHERE ti.item_id = i.id
+     ORDER BY ti.relevance IS NULL, ti.relevance DESC,
+              CASE WHEN ti.status = 'posted' THEN 0 ELSE 1 END
+     LIMIT 1) AS status,
+    (SELECT ti.judge_reason FROM topic_items ti WHERE ti.item_id = i.id
+     ORDER BY ti.relevance IS NULL, ti.relevance DESC LIMIT 1) AS judge_reason,
+    (SELECT ti.summary_json FROM topic_items ti
+     WHERE ti.item_id = i.id AND ti.summary_json IS NOT NULL
+     ORDER BY ti.relevance DESC LIMIT 1) AS summary_json,
+    (SELECT m.message_id FROM topic_item_messages m
+     WHERE m.item_id = i.id ORDER BY m.part_no, m.message_id LIMIT 1) AS tg_message_id,
+    (SELECT d.thread_id FROM discussion_threads d
+     WHERE d.item_id = i.id ORDER BY d.created_at LIMIT 1) AS discussion_thread_id,
+    COALESCE((SELECT json_group_array(tag) FROM item_tags WHERE item_id = i.id), '[]')
+        AS tags_json
+"""
+
+
+def list_web_articles(
+    conn: sqlite3.Connection,
+    *,
+    search: str = "",
+    tags: tuple[str, ...] = (),
+    min_score: int = 0,
+    sort: str = "newest",
+    limit: int = 40,
+    offset: int = 0,
+) -> tuple[list[sqlite3.Row], int]:
+    """Return one page of canonical articles for the web catalogue."""
+    conditions = ["i.dup_of_item_id IS NULL"]
+    params: list[object] = []
+    if search.strip():
+        needle = f"%{search.strip().lower()}%"
+        conditions.append("(lower(i.title) LIKE ? OR lower(COALESCE(i.abstract, '')) LIKE ?)")
+        params.extend([needle, needle])
+    if min_score > 0:
+        conditions.append(
+            "COALESCE((SELECT MAX(ti.relevance) FROM topic_items ti "
+            "WHERE ti.item_id = i.id), -1) >= ?"
+        )
+        params.append(min_score)
+    if tags:
+        placeholders = ",".join("?" for _ in tags)
+        conditions.append(
+            "EXISTS (SELECT 1 FROM item_tags selected_tags "
+            f"WHERE selected_tags.item_id = i.id AND selected_tags.tag IN ({placeholders}))"
+        )
+        params.extend(tags)
+
+    order_by = {
+        "newest": "i.published_at DESC, i.id DESC",
+        "oldest": "i.published_at ASC, i.id ASC",
+        "rating_desc": "COALESCE(score, -1) DESC, i.published_at DESC, i.id DESC",
+        "rating_asc": "score IS NULL, score ASC, i.published_at DESC, i.id DESC",
+    }.get(sort, "i.published_at DESC, i.id DESC")
+    where = " AND ".join(conditions)
+    total = conn.execute(f"SELECT COUNT(*) FROM items i WHERE {where}", params).fetchone()[0]
+    rows = conn.execute(
+        f"SELECT {_WEB_ARTICLE_COLUMNS} FROM items i WHERE {where} "
+        f"ORDER BY {order_by} LIMIT ? OFFSET ?",
+        [*params, limit, offset],
+    ).fetchall()
+    return rows, total
+
+
+def get_web_article(conn: sqlite3.Connection, item_id: int) -> sqlite3.Row | None:
+    return conn.execute(
+        f"SELECT {_WEB_ARTICLE_COLUMNS} FROM items i WHERE i.id = ? AND i.dup_of_item_id IS NULL",
+        (item_id,),
+    ).fetchone()
+
+
+def get_web_tag_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    return {
+        row["tag"]: row["count"]
+        for row in conn.execute(
+            """
+            SELECT item_tags.tag, COUNT(*) AS count
+            FROM item_tags
+            JOIN items ON items.id = item_tags.item_id
+            WHERE items.dup_of_item_id IS NULL
+            GROUP BY item_tags.tag
+            ORDER BY count DESC, item_tags.tag
+            """
+        )
+    }
+
+
+def create_web_conversation(
+    conn: sqlite3.Connection,
+    conversation_id: str,
+    item_id: int,
+    created_at: datetime | None = None,
+) -> None:
+    created_at = created_at or datetime.now(UTC)
+    with conn:
+        conn.execute(
+            "INSERT INTO web_conversations(id, item_id, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?)",
+            (conversation_id, item_id, created_at.isoformat(), created_at.isoformat()),
+        )
+
+
+def get_web_conversation(
+    conn: sqlite3.Connection, conversation_id: str, item_id: int
+) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM web_conversations WHERE id = ? AND item_id = ?",
+        (conversation_id, item_id),
+    ).fetchone()
+
+
+def save_web_message(
+    conn: sqlite3.Connection,
+    conversation_id: str,
+    role: str,
+    text: str,
+    created_at: datetime | None = None,
+) -> int:
+    created_at = created_at or datetime.now(UTC)
+    with conn:
+        cursor = conn.execute(
+            "INSERT INTO web_messages(conversation_id, role, text, created_at) VALUES (?, ?, ?, ?)",
+            (conversation_id, role, text, created_at.isoformat()),
+        )
+        conn.execute(
+            "UPDATE web_conversations SET updated_at = ? WHERE id = ?",
+            (created_at.isoformat(), conversation_id),
+        )
+    return cursor.lastrowid
+
+
+def get_web_messages(
+    conn: sqlite3.Connection, conversation_id: str, limit: int = 50
+) -> list[sqlite3.Row]:
+    rows = conn.execute(
+        "SELECT id, role, text, created_at FROM web_messages "
+        "WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
+        (conversation_id, limit),
+    ).fetchall()
+    return list(reversed(rows))
+
+
 def get_source_state(conn: sqlite3.Connection, source_key: str) -> SourceState | None:
     row = conn.execute(
         "SELECT source_key, last_run_at, cursor FROM source_state WHERE source_key = ?",

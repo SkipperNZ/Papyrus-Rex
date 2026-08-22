@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Каталог исследовательских статей Papyrus Rex">
+    <title>Papyrus Rex — библиотека исследований</title>
+    <link rel="stylesheet" href="/assets/styles.css">
+  </head>
+  <body>
+    <div class="shell">
+      <header class="masthead">
+        <a class="brand" href="/" aria-label="Papyrus Rex — на главную">
+          <span class="brand-mark">PR</span>
+          <span><strong>Papyrus Rex</strong><small>research library</small></span>
+        </a>
+        <div class="instance-tabs" id="instanceTabs" aria-label="Агрегаторы"></div>
+        <div class="collection-stat" id="collectionStat">Загрузка коллекции…</div>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div>
+            <p class="eyebrow">Живая база исследований</p>
+            <h1>Статьи, которые уже<br><em>прошли через агента</em></h1>
+          </div>
+          <p class="hero-note">Ищите по смыслу, фильтруйте по темам и рейтингу, открывайте первоисточник или обсуждайте статью с Papyrus Rex.</p>
+        </section>
+
+        <section class="catalog-layout">
+          <aside class="filters" aria-label="Фильтры статей">
+            <div class="filter-heading">
+              <span>Фильтры</span>
+              <button class="text-button" id="resetFilters" type="button">Сбросить</button>
+            </div>
+            <label class="search-field">
+              <span>Поиск</span>
+              <input id="searchInput" type="search" placeholder="Название или описание" autocomplete="off">
+            </label>
+            <div class="rating-filter">
+              <div class="filter-label"><span>Минимальный рейтинг</span><strong id="ratingValue">0+</strong></div>
+              <input id="ratingInput" type="range" min="0" max="10" value="0" step="1" aria-label="Минимальный рейтинг">
+              <div class="range-labels"><span>Все</span><span>10</span></div>
+            </div>
+            <div class="tag-filter">
+              <div class="filter-label"><span>Темы</span><small id="tagHint">можно выбрать несколько</small></div>
+              <div class="tag-list" id="tagList"></div>
+            </div>
+          </aside>
+
+          <div class="catalog">
+            <div class="catalog-toolbar">
+              <p id="resultCount">Загрузка…</p>
+              <label class="sort-control">Сортировка
+                <select id="sortSelect">
+                  <option value="newest">Сначала новые</option>
+                  <option value="oldest">Сначала старые</option>
+                  <option value="rating_desc">Сначала высокий рейтинг</option>
+                  <option value="rating_asc">Сначала низкий рейтинг</option>
+                </select>
+              </label>
+            </div>
+            <div class="article-grid" id="articleGrid" aria-live="polite"></div>
+            <div class="empty-state" id="emptyState" hidden>
+              <strong>Ничего не найдено</strong>
+              <span>Попробуйте снизить рейтинг или снять часть тегов.</span>
+            </div>
+            <button class="load-more" id="loadMore" type="button" hidden>Показать ещё</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="article-dialog" id="articleDialog">
+      <div class="dialog-frame">
+        <button class="dialog-close" id="dialogClose" type="button" aria-label="Закрыть">×</button>
+        <article class="article-detail" id="articleDetail"></article>
+        <section class="article-chat">
+          <div class="chat-heading">
+            <div><span class="status-dot"></span><strong>Спросить Papyrus Rex</strong></div>
+            <small>Ответ строится по тексту выбранной статьи</small>
+          </div>
+          <div class="chat-messages" id="chatMessages" aria-live="polite">
+            <div class="chat-intro">Что хотите уточнить? Например: «Какие ограничения были у эксперимента?»</div>
+          </div>
+          <form class="chat-form" id="chatForm">
+            <textarea id="questionInput" rows="2" maxlength="3000" placeholder="Напишите вопрос по статье…" required></textarea>
+            <button id="askButton" type="submit">Спросить <span>→</span></button>
+          </form>
+        </section>
+      </div>
+    </dialog>
+
+    <script src="/assets/app.js" defer></script>
+  </body>
+</html>

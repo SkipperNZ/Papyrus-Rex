@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     article_tagging_enabled: bool = False
     article_tagging_batch_size: int = Field(default=80, ge=1, le=200)
     discussion_instances_file: str | None = None
+    web_instances_file: str | None = None
+    web_host: str = "0.0.0.0"
+    web_port: int = Field(default=8080, ge=1, le=65535)
     discussion_poll_timeout: int = Field(default=30, ge=5, le=50)
     discussion_history_messages: int = Field(default=12, ge=0, le=50)
     discussion_max_question_chars: int = Field(default=3000, ge=100, le=10000)

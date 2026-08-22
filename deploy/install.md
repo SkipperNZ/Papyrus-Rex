@@ -250,3 +250,18 @@ sudo systemctl enable --now papyrus-rex-discussions.service
 Перед проверкой вручную привязать discussion group к каждому каналу и добавить
 бота администратором группы. Полная настройка и формат multi-instance YAML — в
 [`docs/discussions.md`](../docs/discussions.md).
+
+## 15. Веб-каталог статей
+
+Каталог использует те же изолированные SQLite-БД и instance YAML, что Telegram
+discussions:
+
+```bash
+sudo cp deploy/papyrus-rex-web.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now papyrus-rex-web.service
+```
+
+После запуска интерфейс доступен на `http://<host>:8080`. Подробности, конфигурация
+будущих агрегаторов и границы Telegram-интеграции описаны в
+[`docs/web.md`](../docs/web.md).

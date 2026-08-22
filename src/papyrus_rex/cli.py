@@ -306,6 +306,18 @@ def discussions_cmd() -> None:
         typer.echo("Discussion poller stopped.")
 
 
+@app.command("web")
+def web_cmd() -> None:
+    """Serve the multi-instance article catalogue and article Q&A."""
+    import uvicorn
+
+    from papyrus_rex.web import create_app
+
+    _setup_logging()
+    settings = load_settings()
+    uvicorn.run(create_app(settings), host=settings.web_host, port=settings.web_port)
+
+
 @app.command("stats")
 def stats_cmd(
     topic: str | None = typer.Option(None, "--topic", help="Только эта тема"),

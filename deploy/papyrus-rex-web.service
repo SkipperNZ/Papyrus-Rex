@@ -1,0 +1,30 @@
+[Unit]
+Description=Papyrus Rex: article library and web Q&A
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=prex
+Group=prex
+Restart=always
+RestartSec=10
+ExecStartPre=-/usr/bin/docker rm -f papyrus-rex-web
+ExecStart=/usr/bin/docker run --rm --name papyrus-rex-web \
+    --env-file /etc/papyrus-rex.env \
+    -e WEB_INSTANCES_FILE=/app/instances.yaml \
+    -e WEB_HOST=0.0.0.0 \
+    -e WEB_PORT=8080 \
+    -p 8080:8080 \
+    -v /var/lib/papyrus-rex/data:/aicr-data \
+    -v /var/lib/papyrus-rex/tihon:/tihon-data \
+    -v /opt/papyrus-rex/config:/aicr-config:ro \
+    -v /opt/papyrus-rex/config-tihon:/tihon-config:ro \
+    -v /opt/papyrus-rex/deploy/discussions.yaml:/app/instances.yaml:ro \
+    papyrus-rex:latest web
+ExecStop=/usr/bin/docker stop -t 30 papyrus-rex-web
+TimeoutStopSec=40
+
+[Install]
+WantedBy=multi-user.target

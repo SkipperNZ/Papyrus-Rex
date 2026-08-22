@@ -76,6 +76,7 @@ uv run prex digest --topic <id>         # собрать и отправить �
 uv run prex stats --days 7              # счётчики по статусам
 uv run prex discussions                 # long-poller вопросов под постами
 uv run prex tag-backfill                # проставить теги существующим статьям, без постинга
+uv run prex web                         # каталог статей и веб-Q&A на порту 8080
 ```
 
 ## CLI
@@ -88,6 +89,7 @@ uv run prex tag-backfill                # проставить теги суще
 | `prex test-post --topic X` | тестовое сообщение в канал темы |
 | `prex discussions` | отвечать на вопросы в привязанных группах обсуждений; настройка в [docs/discussions.md](docs/discussions.md) |
 | `prex tag-backfill [--batch-size N] [--limit N] [--max-calls N]` | пакетно разметить существующие статьи текущей версией таксономии; Telegram не вызывается |
+| `prex web` | запустить multi-instance каталог и веб-Q&A; настройка в [docs/web.md](docs/web.md) |
 
 ## Разработка
 
