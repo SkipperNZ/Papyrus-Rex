@@ -41,10 +41,12 @@ cp .env.example .env        # заполнить секреты (см. ниже)
 | `LLM_PRIMARY_CONNECT_TIMEOUT_SECONDS`, `LLM_FALLBACK_CONNECT_TIMEOUT_SECONDS` | нет (5/10) | timeout подключения; позволяет быстро перейти на fallback |
 | `LLM_CALL_BUDGET` | нет (дефолт 300) | лимит LLM-вызовов за один прогон |
 | `LLM_CONCURRENCY` | нет (дефолт 1) | параллельные judge/summary-вызовы (1-20) |
+| `ARTICLE_TAGGING_ENABLED` | нет (дефолт `false`) | размечать новые статьи закрытой таксономией до judge/posting |
+| `ARTICLE_TAGGING_BATCH_SIZE` | нет (дефолт 80) | статей в одном batch-вызове tagger (1-200) |
 | `HEALTHCHECK_URL` | нет | пинг healthchecks.io в конце `run-once` |
 | `DEDUP_FUZZY_ENABLED` | нет (дефолт `false`) | доп. ветка дедупа по схожести заголовков |
 
-Основной и резервный профили применяются к judge, summary и ответам в обсуждениях.
+Основной и резервный профили применяются к tagger, judge, summary и ответам в обсуждениях.
 Если основной endpoint недоступен, вернул API/network error, пустой ответ или дважды
 не прошёл JSON-валидацию, вызов автоматически повторяется на fallback. Старые
 `LLM_API_KEY`, `LLM_BASE_URL` и task-specific `LLM_*_MODEL` пока поддерживаются как
@@ -72,17 +74,19 @@ uv run prex run-once --topic <id>       # прогнать одну тему п�
 uv run prex digest --topic <id>         # собрать и отправить дайджест (mode: digest)
 uv run prex stats --days 7              # счётчики по статусам
 uv run prex discussions                 # long-poller вопросов под постами
+uv run prex tag-backfill                # проставить теги существующим статьям, без постинга
 ```
 
 ## CLI
 
 | Команда | Описание |
 |---|---|
-| `prex run-once [--topic X] [--dry-run]` | один прогон: fetch → dedup → prefilter → judge → (stream) post |
+| `prex run-once [--topic X] [--dry-run]` | один прогон: fetch → dedup → tag → prefilter → judge → (stream) post |
 | `prex digest [--topic X]` | собрать и отправить дайджест (без `--topic` — все темы с `mode: digest`) |
 | `prex stats [--topic X] [--days N]` | счётчики item'ов по статусам за последние N дней |
 | `prex test-post --topic X` | тестовое сообщение в канал темы |
 | `prex discussions` | отвечать на вопросы в привязанных группах обсуждений; настройка в [docs/discussions.md](docs/discussions.md) |
+| `prex tag-backfill [--batch-size N] [--limit N] [--max-calls N]` | пакетно разметить существующие статьи текущей версией таксономии; Telegram не вызывается |
 
 ## Разработка
 

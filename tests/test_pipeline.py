@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from papyrus_rex import db, llm, pipeline
+from papyrus_rex import db, llm, pipeline, repo
 from papyrus_rex.config import Settings
 from papyrus_rex.models import RawItem, Summary, Topic, Verdict
 from papyrus_rex.pipeline import run_topic
@@ -192,6 +192,35 @@ async def test_relevance_stage_judges_and_persists_status(tmp_path, monkeypatch)
     ).fetchone()
     assert row["status"] == "pending_post"
     assert row["relevance"] == 8
+
+
+async def test_runtime_tagging_persists_tags_before_relevance(tmp_path, monkeypatch):
+    async def fake_tag_and_store(conn, item_rows, settings, budget):
+        budget.consume()
+        repo.save_item_tag_batch(
+            conn,
+            {item_rows[0]["id"]: ["agent_memory"]},
+            pipeline.TAXONOMY_VERSION,
+        )
+        return 1, []
+
+    async def fake_judge_item(topic, item_row, settings):
+        return Verdict(score=8, reason="ok")
+
+    monkeypatch.setattr(pipeline.tagging, "tag_and_store_resilient", fake_tag_and_store)
+    monkeypatch.setattr(pipeline, "judge_item", fake_judge_item)
+    conn = db.connect(tmp_path / "runtime-tags.db")
+
+    report = await run_topic(
+        conn,
+        _topic(),
+        Settings(_env_file=None, article_tagging_enabled=True),
+        llm.LlmBudget(limit=10),
+        now=datetime(2026, 7, 6, 12, 0, tzinfo=UTC),
+    )
+
+    assert report.tagged_count == 1
+    assert repo.get_item_tags(conn, report.new_items[0].item_id) == ["agent_memory"]
 
 
 async def test_relevance_stage_prefilter_rejects_without_calling_judge(tmp_path, monkeypatch):

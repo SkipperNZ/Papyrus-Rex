@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 
 from papyrus_rex.models import Summary
+from papyrus_rex.taxonomy import TAGS, hashtags_for
 
 TELEGRAM_MESSAGE_LIMIT = 4096
 
@@ -48,6 +49,28 @@ def _build_links(item: Any) -> list[tuple[str, str]]:
     return links
 
 
+def _item_tag_ids(item: Any) -> list[str]:
+    try:
+        raw = item["tags_json"]
+    except (KeyError, IndexError, TypeError):
+        return []
+    try:
+        tags = json.loads(raw or "[]")
+    except (json.JSONDecodeError, TypeError):
+        return []
+    known = {tag.id for tag in TAGS}
+    order = {tag.id: index for index, tag in enumerate(TAGS)}
+    return sorted(
+        (tag for tag in dict.fromkeys(tags) if tag in known),
+        key=order.__getitem__,
+    )
+
+
+def _format_tags(item: Any) -> str:
+    hashtags = hashtags_for(_item_tag_ids(item))
+    return f"🏷 {' '.join(hashtags)}" if hashtags else ""
+
+
 def format_post(item: Any, score: int, summary: Summary) -> str:
     published_at = datetime.fromisoformat(item["published_at"]).date().isoformat()
     source_label = _source_label(item["source"], json.loads(item["extra_json"] or "{}"))
@@ -57,13 +80,16 @@ def format_post(item: Any, score: int, summary: Summary) -> str:
         f'<a href="{escape_html(url)}">{escape_html(label)}</a>'
         for label, url in _build_links(item)
     )
+    tags = _format_tags(item)
+    tags_block = f"\n\n{tags}" if tags else ""
 
     return (
         f"⭐ {score}/10 · {escape_html(source_label)} · {published_at}\n"
         f"<b>{escape_html(item['title'])}</b>\n\n"
         f"{escape_html(summary.overview)}\n\n"
         f"{bullets}\n\n"
-        f"<i>Как мы можем применить это у себя:</i> {escape_html(summary.how_to_apply)}\n\n"
+        f"<i>Как мы можем применить это у себя:</i> {escape_html(summary.how_to_apply)}"
+        f"{tags_block}\n\n"
         f"{links}"
     )
 
@@ -81,10 +107,12 @@ def format_digest_tail(tail_items: list[Any]) -> str:
     for item in tail_items:
         extra = json.loads(item["extra_json"] or "{}")
         label = _source_label(item["source"], extra)
+        tags = _format_tags(item)
+        tags_suffix = f" — {tags}" if tags else ""
         lines.append(
             f"⭐ {item['relevance']}/10 · "
             f'<a href="{escape_html(item["url"])}">{escape_html(item["title"])}</a>'
-            f" ({escape_html(label)})"
+            f" ({escape_html(label)}){tags_suffix}"
         )
     return "\n".join(lines)
 

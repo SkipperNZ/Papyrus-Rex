@@ -9,13 +9,14 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from papyrus_rex import dedup, llm, repo
+from papyrus_rex import dedup, llm, repo, tagging
 from papyrus_rex.config import Settings
 from papyrus_rex.models import RawItem, Topic
 from papyrus_rex.relevance import keyword
 from papyrus_rex.relevance.judge import judge_item
 from papyrus_rex.sources.base import SOURCE_REGISTRY, SourceState
 from papyrus_rex.summarize import summarize_item
+from papyrus_rex.taxonomy import TAXONOMY_VERSION
 from papyrus_rex.tg.format import format_post, split_message
 from papyrus_rex.tg.sender import TelegramSender, TelegramSendError
 
@@ -77,6 +78,7 @@ class RunReport:
     posted: list[PostedItem] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     source_results: list[SourceRunResult] = field(default_factory=list)
+    tagged_count: int = 0
 
 
 def _resolve_since(topic: Topic, state: SourceState | None, now: datetime) -> datetime | None:
@@ -174,6 +176,32 @@ def _register_topic_items(
         source_result.new_count = inserted_by_source[source_result.source]
 
 
+async def _tagging_stage(
+    conn, topic: Topic, settings: Settings, budget: llm.LlmBudget, report: RunReport
+) -> None:
+    if not settings.article_tagging_enabled:
+        return
+    pending = repo.get_items_needing_tagging(
+        conn,
+        TAXONOMY_VERSION,
+        topic=topic.id,
+        statuses=("new", "pending_post"),
+    )
+    batch_size = settings.article_tagging_batch_size
+    for offset in range(0, len(pending), batch_size):
+        if not budget.has_room():
+            logger.warning("tagging stopped: LLM call budget exhausted")
+            break
+        tagged_count, errors = await tagging.tag_and_store_resilient(
+            conn,
+            pending[offset : offset + batch_size],
+            settings,
+            budget,
+        )
+        report.tagged_count += tagged_count
+        report.errors.extend(f"{topic.id}:{error}" for error in errors)
+
+
 async def _relevance_stage(
     conn, topic: Topic, settings: Settings, budget: llm.LlmBudget, report: RunReport
 ) -> None:
@@ -259,7 +287,11 @@ async def _posting_stage(
         logger.warning("TELEGRAM_BOT_TOKEN не задан — постинг темы %s пропущен", topic.id)
         return
 
-    pending = repo.get_items_pending_post(conn, topic.id)
+    pending = repo.get_items_pending_post(
+        conn,
+        topic.id,
+        TAXONOMY_VERSION if settings.article_tagging_enabled else None,
+    )
     semaphore = asyncio.Semaphore(settings.llm_concurrency)
 
     async def summarize_safely(item_row):
@@ -314,13 +346,15 @@ async def run_topic(
 
     fetched_items = await _fetch_topic_sources(conn, topic, now, report)
     _register_topic_items(conn, topic, settings, fetched_items, report)
+    await _tagging_stage(conn, topic, settings, budget, report)
     await _relevance_stage(conn, topic, settings, budget, report)
     await _posting_stage(conn, topic, settings, sender, report, dry_run)
 
     logger.info(
-        "topic=%s new=%d judged=%d posted=%d errors=%d",
+        "topic=%s new=%d tagged=%d judged=%d posted=%d errors=%d",
         topic.id,
         len(report.new_items),
+        report.tagged_count,
         len(report.judged),
         len(report.posted),
         len(report.errors),
@@ -341,4 +375,5 @@ async def run_once(
         combined.posted.extend(report.posted)
         combined.errors.extend(report.errors)
         combined.source_results.extend(report.source_results)
+        combined.tagged_count += report.tagged_count
     return combined

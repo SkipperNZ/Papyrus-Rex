@@ -52,6 +52,15 @@ def test_format_post_includes_score_source_date_and_escapes_title():
     assert text.index("An overview") < text.index("bullet one")
 
 
+def test_format_post_includes_canonical_article_tags():
+    summary = Summary(overview="o", tldr=["x"], how_to_apply="y")
+    item = _item(tags_json=json.dumps(["agent_memory", "code_review"]))
+
+    text = format_post(item, score=9, summary=summary)
+
+    assert "🏷 #код_ревью #память_агента" in text
+
+
 def test_format_post_rss_uses_prettified_feed_name_as_label():
     item = _item(source="rss", extra_json=json.dumps({"feed_name": "simon_willison"}))
     summary = Summary(overview="o", tldr=["x"], how_to_apply="y")
@@ -146,6 +155,14 @@ def test_format_digest_tail_includes_score_per_item():
     assert "Ещё 1 материалов:" in text
     assert "⭐ 4/10" in text
     assert '<a href="https://arxiv.org/abs/9999.99999">Tail item</a>' in text
+
+
+def test_format_digest_tail_includes_tags_per_item():
+    item = _item(relevance=8, tags_json=json.dumps(["agent_security"]))
+
+    text = format_digest_tail([item])
+
+    assert "🏷 #безопасность_агентов" in text
 
 
 def test_format_digest_tail_lists_all_items_with_their_own_scores():

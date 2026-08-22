@@ -40,8 +40,11 @@ class Settings(BaseSettings):
     llm_judge_model: str = "openai/gpt-5.6-luna"
     llm_summary_model: str = "openai/gpt-5.6-luna"
     llm_chat_model: str = "openai/gpt-5.6-luna"
+    llm_tag_model: str = "openai/gpt-5.6-luna"
     llm_call_budget: int = 300
     llm_concurrency: int = Field(default=1, ge=1, le=20)
+    article_tagging_enabled: bool = False
+    article_tagging_batch_size: int = Field(default=80, ge=1, le=200)
     discussion_instances_file: str | None = None
     discussion_poll_timeout: int = Field(default=30, ge=5, le=50)
     discussion_history_messages: int = Field(default=12, ge=0, le=50)

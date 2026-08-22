@@ -165,6 +165,114 @@ def upsert_item(conn: sqlite3.Connection, raw: RawItem) -> tuple[int, bool]:
     return cursor.lastrowid, True
 
 
+def get_items_needing_tagging(
+    conn: sqlite3.Connection,
+    taxonomy_version: str,
+    *,
+    topic: str | None = None,
+    statuses: tuple[str, ...] = (),
+    limit: int | None = None,
+) -> list[sqlite3.Row]:
+    """Return survivor items without a successful result for this taxonomy version."""
+    query = """
+        SELECT DISTINCT items.*
+        FROM items
+        LEFT JOIN item_tagging ON item_tagging.item_id = items.id
+    """
+    params: list[object] = [taxonomy_version]
+    conditions = [
+        "items.dup_of_item_id IS NULL",
+        "(item_tagging.item_id IS NULL OR item_tagging.taxonomy_version <> ? "
+        "OR item_tagging.error_text IS NOT NULL)",
+    ]
+    if topic is not None:
+        query += " JOIN topic_items ON topic_items.item_id = items.id"
+        conditions.append("topic_items.topic = ?")
+        params.append(topic)
+        if statuses:
+            placeholders = ",".join("?" for _ in statuses)
+            conditions.append(f"topic_items.status IN ({placeholders})")
+            params.extend(statuses)
+    query += " WHERE " + " AND ".join(conditions)
+    query += " ORDER BY items.published_at DESC, items.id DESC"
+    if limit is not None:
+        query += " LIMIT ?"
+        params.append(limit)
+    return conn.execute(query, params).fetchall()
+
+
+def save_item_tags(
+    conn: sqlite3.Connection,
+    item_id: int,
+    tags: list[str],
+    taxonomy_version: str,
+    tagged_at: datetime | None = None,
+) -> None:
+    """Atomically replace an item's canonical tags and mark the version complete."""
+    save_item_tag_batch(conn, {item_id: tags}, taxonomy_version, tagged_at)
+
+
+def save_item_tag_batch(
+    conn: sqlite3.Connection,
+    tagged_items: dict[int, list[str]],
+    taxonomy_version: str,
+    tagged_at: datetime | None = None,
+) -> None:
+    """Persist a model batch in one transaction so checkpoints are cheap and durable."""
+    if not tagged_items:
+        return
+    tagged_at = tagged_at or datetime.now(UTC)
+    with conn:
+        for item_id, tags in tagged_items.items():
+            conn.execute("DELETE FROM item_tags WHERE item_id = ?", (item_id,))
+            conn.executemany(
+                "INSERT INTO item_tags (item_id, tag) VALUES (?, ?)",
+                [(item_id, tag) for tag in dict.fromkeys(tags)],
+            )
+            conn.execute(
+                """
+                INSERT INTO item_tagging (item_id, taxonomy_version, tagged_at, error_text)
+                VALUES (?, ?, ?, NULL)
+                ON CONFLICT(item_id) DO UPDATE SET
+                    taxonomy_version = excluded.taxonomy_version,
+                    tagged_at = excluded.tagged_at,
+                    error_text = NULL
+                """,
+                (item_id, taxonomy_version, tagged_at.isoformat()),
+            )
+
+
+def save_item_tagging_error(
+    conn: sqlite3.Connection,
+    item_id: int,
+    taxonomy_version: str,
+    error_text: str,
+    tagged_at: datetime | None = None,
+) -> None:
+    tagged_at = tagged_at or datetime.now(UTC)
+    with conn:
+        conn.execute(
+            """
+            INSERT INTO item_tagging (item_id, taxonomy_version, tagged_at, error_text)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(item_id) DO UPDATE SET
+                taxonomy_version = excluded.taxonomy_version,
+                tagged_at = excluded.tagged_at,
+                error_text = excluded.error_text
+            """,
+            (item_id, taxonomy_version, tagged_at.isoformat(), error_text[:2000]),
+        )
+
+
+def get_item_tags(conn: sqlite3.Connection, item_id: int) -> list[str]:
+    return [
+        row["tag"]
+        for row in conn.execute(
+            "SELECT tag FROM item_tags WHERE item_id = ? ORDER BY tag", (item_id,)
+        )
+    ]
+
+
 def get_source_state(conn: sqlite3.Connection, source_key: str) -> SourceState | None:
     row = conn.execute(
         "SELECT source_key, last_run_at, cursor FROM source_state WHERE source_key = ?",
@@ -266,19 +374,35 @@ def save_judge_verdict(
         )
 
 
-def get_items_pending_post(conn: sqlite3.Connection, topic: str) -> list[sqlite3.Row]:
+def get_items_pending_post(
+    conn: sqlite3.Connection, topic: str, taxonomy_version: str | None = None
+) -> list[sqlite3.Row]:
     """item'ы темы, прошедшие judge (status='pending_post') и ждущие отправки —
     включает как свежесудённые в этом прогоне, так и оставшиеся с прошлого раза
     (например, из-за сбоя отправки между judge и постингом)."""
+    version_filter = ""
+    params: list[object] = [topic]
+    if taxonomy_version is not None:
+        version_filter = (
+            " AND EXISTS (SELECT 1 FROM item_tagging "
+            "WHERE item_tagging.item_id = items.id "
+            "AND item_tagging.taxonomy_version = ? AND item_tagging.error_text IS NULL)"
+        )
+        params.append(taxonomy_version)
     return conn.execute(
-        """
-        SELECT items.*, topic_items.relevance AS relevance
+        f"""
+        SELECT items.*, topic_items.relevance AS relevance,
+               COALESCE(
+                   (SELECT json_group_array(tag) FROM item_tags WHERE item_id = items.id),
+                   '[]'
+               ) AS tags_json
         FROM topic_items
         JOIN items ON items.id = topic_items.item_id
         WHERE topic_items.topic = ? AND topic_items.status = 'pending_post'
+        {version_filter}
         ORDER BY items.published_at ASC
         """,
-        (topic,),
+        params,
     ).fetchall()
 
 

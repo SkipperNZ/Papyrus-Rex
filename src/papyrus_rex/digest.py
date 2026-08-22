@@ -11,6 +11,7 @@ from papyrus_rex import llm, repo
 from papyrus_rex.config import Settings
 from papyrus_rex.models import Topic
 from papyrus_rex.summarize import summarize_item
+from papyrus_rex.taxonomy import TAXONOMY_VERSION
 from papyrus_rex.tg.format import (
     format_digest_header,
     format_digest_tail,
@@ -26,7 +27,11 @@ async def build_and_send_digest(
     conn, topic: Topic, settings: Settings, sender: TelegramSender
 ) -> int:
     """Возвращает число item'ов, включённых в дайджест (0 — постить было нечего)."""
-    pending = repo.get_items_pending_post(conn, topic.id)
+    pending = repo.get_items_pending_post(
+        conn,
+        topic.id,
+        TAXONOMY_VERSION if settings.article_tagging_enabled else None,
+    )
     if not pending:
         return 0
 

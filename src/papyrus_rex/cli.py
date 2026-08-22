@@ -10,7 +10,7 @@ from pathlib import Path
 
 import typer
 
-from papyrus_rex import db, healthcheck, repo
+from papyrus_rex import db, healthcheck, llm, repo, tagging
 from papyrus_rex.config import ConfigError, load_settings, load_topics
 from papyrus_rex.digest import run_digest
 from papyrus_rex.discussions import run_discussion_bot
@@ -18,6 +18,7 @@ from papyrus_rex.pipeline import run_once
 
 # регистрация источников (заполняет SOURCE_REGISTRY на импорте)
 from papyrus_rex.sources import arxiv, hackernews, hf_papers, rss  # noqa: F401
+from papyrus_rex.taxonomy import TAXONOMY_VERSION
 from papyrus_rex.tg.sender import TelegramSender
 
 for _stream in (sys.stdout, sys.stderr):
@@ -236,6 +237,62 @@ def dashboard_snapshot_cmd() -> None:
     finally:
         conn.close()
     typer.echo("Dashboard snapshot updated.")
+
+
+@app.command("tag-backfill")
+def tag_backfill_cmd(
+    batch_size: int | None = typer.Option(
+        None, "--batch-size", min=1, max=200, help="Статей в одном LLM-вызове"
+    ),
+    limit: int | None = typer.Option(None, "--limit", min=1, help="Обработать не более N статей"),
+    max_calls: int | None = typer.Option(
+        None, "--max-calls", min=1, help="Лимит LLM-вызовов для этого запуска"
+    ),
+) -> None:
+    """Проставить канонические теги существующим статьям без постинга в Telegram."""
+    _setup_logging()
+    settings = load_settings()
+    conn = db.connect(settings.db_path)
+    chosen_batch_size = batch_size or settings.article_tagging_batch_size
+    budget = llm.LlmBudget(limit=max_calls or settings.llm_call_budget)
+    try:
+        pending = repo.get_items_needing_tagging(conn, TAXONOMY_VERSION, limit=limit)
+        if not pending:
+            typer.echo(f"Все статьи уже размечены таксономией {TAXONOMY_VERSION}.")
+            _export_dashboard(conn, settings)
+            return
+
+        typer.echo(
+            f"К разметке: {len(pending)}; batch={chosen_batch_size}; taxonomy={TAXONOMY_VERSION}"
+        )
+        tagged_total = 0
+        errors: list[str] = []
+        for offset in range(0, len(pending), chosen_batch_size):
+            if not budget.has_room():
+                typer.secho(
+                    "Лимит LLM-вызовов исчерпан; прогресс сохранён.",
+                    fg=typer.colors.YELLOW,
+                )
+                break
+            batch = pending[offset : offset + chosen_batch_size]
+            tagged_count, batch_errors = asyncio.run(
+                tagging.tag_and_store_resilient(conn, batch, settings, budget)
+            )
+            tagged_total += tagged_count
+            errors.extend(batch_errors)
+            typer.echo(
+                f"Обработано {min(offset + len(batch), len(pending))}/{len(pending)}; "
+                f"сохранено={tagged_total}; calls={budget.used}/{budget.limit}"
+            )
+        _export_dashboard(conn, settings)
+    finally:
+        conn.close()
+
+    typer.echo(f"Готово: размечено {tagged_total} статей.")
+    if errors:
+        typer.secho(f"Не удалось разметить {len(errors)} статей:", fg=typer.colors.YELLOW)
+        for error in errors[:20]:
+            typer.secho(f"  - {error}", fg=typer.colors.YELLOW)
 
 
 @app.command("discussions")

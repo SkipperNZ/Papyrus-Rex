@@ -41,14 +41,21 @@ LLM_FALLBACK_TIMEOUT_SECONDS=300
 LLM_FALLBACK_CONNECT_TIMEOUT_SECONDS=10
 LLM_CALL_BUDGET=300
 LLM_CONCURRENCY=1
+ARTICLE_TAGGING_ENABLED=true
+ARTICLE_TAGGING_BATCH_SIZE=80
 EOF
 ```
 
-Failover применяется ко всем трём видам вызовов: judge, summary и chat. При network/API
+Failover применяется ко всем четырём видам вызовов: tagger, judge, summary и chat. При network/API
 ошибке основной endpoint не повторяется до полного request timeout: сервис сразу
 переходит на fallback. Невалидный JSON сначала один раз исправляется на той же модели,
 после чего также используется fallback. Ключи хранятся только в
 `/etc/papyrus-rex.env` и не добавляются в Git.
+
+После первого обновления с таблицами тегов существующий корпус размечается отдельно,
+без публикации сообщений: `docker run --rm --env-file /etc/papyrus-rex.env
+-v /var/lib/papyrus-rex/data:/data papyrus-rex:latest tag-backfill`. Команда
+чекпоинтит каждый batch и при повторном запуске продолжает только неразмеченные статьи.
 
 Права `640 root:prex` — `prex` может читать, никто кроме root не может писать.
 
