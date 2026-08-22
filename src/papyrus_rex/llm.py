@@ -23,6 +23,7 @@ from pydantic import BaseModel, ValidationError
 logger = logging.getLogger(__name__)
 
 _FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
+_TRAILING_COMMA_RE = re.compile(r",\s*([}\]])")
 
 
 class LlmError(Exception):
@@ -58,6 +59,35 @@ class LlmBudget:
 
 def _strip_fences(text: str) -> str:
     return _FENCE_RE.sub("", text).strip()
+
+
+def _clean_json(text: str) -> str:
+    """Repair harmless local-model syntax noise without weakening schema validation."""
+    candidate = _strip_fences(text).strip("`").strip()
+    start = candidate.find("{")
+    if start >= 0:
+        depth = 0
+        in_string = False
+        escaped = False
+        for index, char in enumerate(candidate[start:], start=start):
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    in_string = False
+                continue
+            if char == '"':
+                in_string = True
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    candidate = candidate[start : index + 1]
+                    break
+    return _TRAILING_COMMA_RE.sub(r"\1", candidate)
 
 
 async def _acompletion(
@@ -157,7 +187,7 @@ async def call_json[T: BaseModel](
                 continue
 
             try:
-                result = response_model.model_validate_json(_strip_fences(content))
+                result = response_model.model_validate_json(_clean_json(content))
                 if route_index:
                     logger.info("LLM fallback endpoint %s succeeded", endpoint.name)
                 return result

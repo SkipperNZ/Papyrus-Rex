@@ -90,6 +90,33 @@ async def test_call_json_strips_markdown_fences(monkeypatch):
     assert result == Verdict(score=3, reason="fenced")
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"score": 3, "reason": "trailing"}`',
+        '{"score": 3, "reason": "trailing"} extra text',
+        '{"score": 3, "reason": "comma",}',
+    ],
+)
+async def test_call_json_repairs_common_local_model_json_noise(monkeypatch, content):
+    calls = 0
+
+    async def fake_acompletion(**kwargs):
+        nonlocal calls
+        calls += 1
+        return FakeResponse(content)
+
+    monkeypatch.setattr(llm.litellm, "acompletion", fake_acompletion)
+    result = await llm.call_json(
+        model="m",
+        messages=[{"role": "user", "content": "x"}],
+        response_model=Verdict,
+    )
+
+    assert result.score == 3
+    assert calls == 1
+
+
 async def test_call_json_retries_once_on_bad_json_then_succeeds(monkeypatch):
     calls = []
 
