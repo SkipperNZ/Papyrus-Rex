@@ -1,0 +1,79 @@
+# Public-safe example. The production instance uses a private, more detailed
+# description derived from the ACQ-TIHON project context.
+topics:
+  - id: tihon
+    name: ACQ-TIHON Technology Scout
+    language: ru
+    description: >
+      Корпоративный AI-ассистент для процессов разработки ПО: requirements и
+      QA, работа с кодом и merge requests, enterprise RAG, tool calling,
+      Skills и subagents, безопасный coding sandbox, event-driven workflows,
+      observability и evaluation. Нужны не общие AI-новости, а проверяемые
+      production-паттерны, benchmarks, failure modes и инженерные практики,
+      переносимые в Java/Spring/Kubernetes/PostgreSQL/Kafka окружение.
+    judge_instructions: >
+      Высоко оценивай материалы с implementation details, measurements,
+      production evidence, security boundaries или конкретным экспериментом.
+      Понижай оценку маркетингу, поверхностным tutorials и идеям без механизма
+      проверки. Одна тематическая похожесть без практической ценности
+      недостаточна для оценки 8 и выше.
+    application_instructions: >
+      Укажи конкретную область: Agent Core, Tools, Skills, Subagents, Sandbox,
+      QA, RAG, Security, Integrations, Observability, Evaluation или Platform.
+      Предложи минимальный эксперимент, baseline, метрики успеха и главное
+      ограничение (privacy, security, compatibility, cost или evidence).
+    keywords:
+      - "LLM agent"
+      - "AI agent"
+      - "agentic"
+      - "tool calling"
+      - "tool selection"
+      - "coding agent"
+      - "SWE agent"
+      - "software engineering"
+      - "requirements engineering"
+      - "test generation"
+      - "change impact analysis"
+      - "retrieval augmented generation"
+      - "RAG"
+      - "GraphRAG"
+      - "prompt injection"
+      - "delegated authorization"
+      - "MCP security"
+      - "agent evaluation"
+      - "LLM observability"
+      - "durable execution"
+      - "Langchain4j"
+      - "Spring AI"
+    negative_keywords:
+      - hiring
+      - webinar
+      - course discount
+      - "10 best AI"
+    sources:
+      arxiv:
+        query: >-
+          (cat:cs.SE OR cat:cs.AI OR cat:cs.CL OR cat:cs.CR OR cat:cs.IR)
+          AND (abs:"LLM agent" OR abs:"tool calling" OR abs:"coding agent"
+          OR abs:"software engineering" OR abs:"test generation"
+          OR abs:"retrieval augmented generation" OR abs:"prompt injection"
+          OR abs:"multi-agent")
+      hf_papers: {}
+      hackernews:
+        queries:
+          - "production LLM agent"
+          - "coding agent evaluation"
+          - "AI software engineering"
+          - "LLM test generation"
+          - "enterprise RAG"
+          - "agent security prompt injection"
+          - "tool calling agent"
+          - "Langchain4j Spring AI"
+        min_points: 10
+      rss:
+        feeds_file: config/feeds/tihon.yaml
+    judge_threshold: 8
+    mode: stream
+    telegram_chat_id: "@Tihon_digest"
+    initial_backfill_days: 365
+    poll_interval_hours: 24

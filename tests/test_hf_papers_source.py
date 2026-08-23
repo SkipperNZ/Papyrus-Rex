@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from papyrus_rex.sources.base import SourceState
 from papyrus_rex.sources.hf_papers import HfPapersSource
 
 
@@ -67,3 +68,28 @@ async def test_fetch_range_spans_multiple_days(monkeypatch, sample_day):
 
     # только 2026-07-01 отдаёт непустой ответ (fake), остальные дни — []
     assert len(result.items) == len(sample_day)
+
+
+async def test_fetch_range_checkpoints_and_resumes_days(monkeypatch, sample_day):
+    source = _patched_source(monkeypatch, sample_day)
+    monkeypatch.setattr("papyrus_rex.sources.hf_papers.MAX_DAYS_PER_FETCH", 1)
+
+    async def fake_fetch_day(self, client, date):
+        return sample_day if date == "2026-06-01" else []
+
+    monkeypatch.setattr(HfPapersSource, "_fetch_day", fake_fetch_day)
+    since = datetime(2026, 6, 1, tzinfo=UTC)
+    until = datetime(2026, 6, 2, tzinfo=UTC)
+
+    first = await source._fetch_range(since, until, SourceState(source_key="hf_papers:tihon"))
+    second = await source._fetch_range(
+        since,
+        until,
+        SourceState(source_key="hf_papers:tihon", cursor=first.cursor),
+    )
+
+    assert first.complete is False
+    assert '"next_day":"2026-06-02"' in first.cursor
+    assert len(first.items) == len(sample_day)
+    assert second.complete is True
+    assert second.cursor is None

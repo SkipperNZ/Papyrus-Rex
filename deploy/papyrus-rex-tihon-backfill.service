@@ -1,0 +1,18 @@
+[Unit]
+Description=Papyrus Rex Tihon: one-time high-throughput historical backfill
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=prex
+Group=prex
+TimeoutStartSec=6h
+ExecStart=/usr/bin/docker run --rm \
+    --env-file /etc/papyrus-rex.env \
+    -e LLM_CALL_BUDGET=2000 \
+    -e LLM_CONCURRENCY=5 \
+    -v /var/lib/papyrus-rex/tihon:/data \
+    -v /opt/papyrus-rex/config-tihon:/app/config:ro \
+    papyrus-rex:latest run-once

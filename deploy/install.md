@@ -29,13 +29,35 @@ sudo -u prex docker build -t papyrus-rex:latest .
 sudo install -m 640 -o root -g prex /dev/null /etc/papyrus-rex.env
 sudo tee /etc/papyrus-rex.env > /dev/null <<'EOF'
 TELEGRAM_BOT_TOKEN=<токен от @BotFather>
-LLM_API_KEY=<ключ OpenRouter>
-LLM_BASE_URL=https://openrouter.ai/api/v1
-LLM_JUDGE_MODEL=openrouter/qwen/qwen3.6-35b-a3b
-LLM_SUMMARY_MODEL=openrouter/qwen/qwen3.6-35b-a3b
+LLM_PRIMARY_API_KEY=<ключ локального Qwen>
+LLM_PRIMARY_BASE_URL=http://<адрес ПК с Qwen>:30000/v1
+LLM_PRIMARY_MODEL=openai/qwen38-nvfp4-long
+LLM_PRIMARY_TIMEOUT_SECONDS=300
+LLM_PRIMARY_CONNECT_TIMEOUT_SECONDS=5
+LLM_PRIMARY_DISABLE_THINKING=true
+LLM_FALLBACK_API_KEY=<ключ OpenRouter>
+LLM_FALLBACK_BASE_URL=https://openrouter.ai/api/v1
+LLM_FALLBACK_MODEL=openai/gpt-5.6-luna
+LLM_FALLBACK_TIMEOUT_SECONDS=300
+LLM_FALLBACK_CONNECT_TIMEOUT_SECONDS=10
+LLM_FALLBACK_DISABLE_THINKING=false
 LLM_CALL_BUDGET=300
+LLM_CONCURRENCY=1
+ARTICLE_TAGGING_ENABLED=true
+ARTICLE_TAGGING_BATCH_SIZE=80
 EOF
 ```
+
+Failover применяется ко всем четырём видам вызовов: tagger, judge, summary и chat. При network/API
+ошибке основной endpoint не повторяется до полного request timeout: сервис сразу
+переходит на fallback. Невалидный JSON сначала один раз исправляется на той же модели,
+после чего также используется fallback. Ключи хранятся только в
+`/etc/papyrus-rex.env` и не добавляются в Git.
+
+После первого обновления с таблицами тегов существующий корпус размечается отдельно,
+без публикации сообщений: `docker run --rm --env-file /etc/papyrus-rex.env
+-v /var/lib/papyrus-rex/data:/data papyrus-rex:latest tag-backfill`. Команда
+чекпоинтит каждый batch и при повторном запуске продолжает только неразмеченные статьи.
 
 Права `640 root:prex` — `prex` может читать, никто кроме root не может писать.
 
@@ -71,7 +93,7 @@ sudo chown prex:prex /var/lib/papyrus-rex/data/prex.db
 ## 5. Конфиг тем
 
 Отредактировать `/opt/papyrus-rex/config/topics.yaml` (реальные
-`telegram_chat_id`, ключевые слова и т.п. — см. PLAN.md §8 / ARCHITECTURE.md)
+`telegram_chat_id`, ключевые слова и т.п. — см. README и ARCHITECTURE.md)
 и `config/feeds/*.yaml`.
 
 ## 6. Бот в Telegram
@@ -110,7 +132,9 @@ sudo systemctl enable --now papyrus-rex.timer papyrus-rex-digest.timer
   вышло за ночь, не теряется — прогон в 10:00 подхватит и опубликует разом.
 - `papyrus-rex-digest.timer` — `digest` ежедневно в 10:05, сразу после конца
   тихих часов (только темы с `mode: digest`).
-- `Persistent=true` на обоих — пропущенный из-за перезагрузки тик догоняется при старте.
+- `Persistent=false` на обоих — пропущенный из-за перезагрузки тик не запускается
+  ночью или ранним утром. Следующий дневной сбор подхватит накопившиеся статьи по
+  watermark из `source_state`.
 
 ## 9. Проверка
 
@@ -211,3 +235,33 @@ DEDUP_FUZZY_ENABLED=true
 контентом). Это ожидаемый компромисс fuzzy-подхода: версионные заголовки
 ("vN" vs "vN+1", "rc2" vs "rc3") рискуют схлопнуться как дубли, хотя это разный
 контент. Включать обдуманно, следить за логами первую неделю после включения.
+
+## 14. Вопросы к статьям в Telegram
+
+Для диалогов под постами нужен один общий long-poller на токен бота:
+
+```bash
+sudo install -d -o prex -g prex /var/lib/papyrus-rex/discussions
+sudo cp deploy/papyrus-rex-discussions.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now papyrus-rex-discussions.service
+```
+
+Перед проверкой вручную привязать discussion group к каждому каналу и добавить
+бота администратором группы. Полная настройка и формат multi-instance YAML — в
+[`docs/discussions.md`](../docs/discussions.md).
+
+## 15. Веб-каталог статей
+
+Каталог использует те же изолированные SQLite-БД и instance YAML, что Telegram
+discussions:
+
+```bash
+sudo cp deploy/papyrus-rex-web.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now papyrus-rex-web.service
+```
+
+После запуска интерфейс доступен на `http://<host>:8080`. Подробности, конфигурация
+будущих агрегаторов и границы Telegram-интеграции описаны в
+[`docs/web.md`](../docs/web.md).

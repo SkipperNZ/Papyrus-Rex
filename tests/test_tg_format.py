@@ -36,7 +36,7 @@ def test_format_post_includes_score_source_date_and_escapes_title():
     summary = Summary(
         overview="An overview <paragraph> & some details.",
         tldr=["bullet one", "bullet two"],
-        why_relevant="Very relevant.",
+        how_to_apply="Run a measurable experiment.",
     )
     text = format_post(_item(), score=8, summary=summary)
 
@@ -46,15 +46,24 @@ def test_format_post_includes_score_source_date_and_escapes_title():
     assert "An overview &lt;paragraph&gt; &amp; some details." in text
     assert "• bullet one" in text
     assert "• bullet two" in text
-    assert "<i>Почему релевантно:</i> Very relevant." in text
+    assert "<i>Как мы можем применить это у себя:</i> Run a measurable experiment." in text
     assert '<a href="https://arxiv.org/abs/2607.01904">arXiv</a>' in text
     # overview идёт перед буллетами
     assert text.index("An overview") < text.index("bullet one")
 
 
+def test_format_post_includes_canonical_article_tags():
+    summary = Summary(overview="o", tldr=["x"], how_to_apply="y")
+    item = _item(tags_json=json.dumps(["agent_memory", "code_review"]))
+
+    text = format_post(item, score=9, summary=summary)
+
+    assert "🏷 #код_ревью #память_агента" in text
+
+
 def test_format_post_rss_uses_prettified_feed_name_as_label():
     item = _item(source="rss", extra_json=json.dumps({"feed_name": "simon_willison"}))
-    summary = Summary(overview="o", tldr=["x"], why_relevant="y")
+    summary = Summary(overview="o", tldr=["x"], how_to_apply="y")
     text = format_post(item, score=5, summary=summary)
     assert "Simon Willison" in text
 
@@ -78,7 +87,7 @@ def test_format_post_includes_merged_duplicate_links_with_signals():
             }
         )
     )
-    summary = Summary(overview="o", tldr=["x"], why_relevant="y")
+    summary = Summary(overview="o", tldr=["x"], how_to_apply="y")
     text = format_post(item, score=7, summary=summary)
 
     assert '<a href="https://huggingface.co/papers/2607.01904">HF Papers (42' in text
@@ -100,7 +109,7 @@ def test_format_post_ignores_source_native_url_suffixed_fields():
             }
         ),
     )
-    summary = Summary(overview="o", tldr=["x"], why_relevant="y")
+    summary = Summary(overview="o", tldr=["x"], how_to_apply="y")
     text = format_post(item, score=3, summary=summary)
 
     links_line = text.strip().splitlines()[-1]
@@ -146,6 +155,14 @@ def test_format_digest_tail_includes_score_per_item():
     assert "Ещё 1 материалов:" in text
     assert "⭐ 4/10" in text
     assert '<a href="https://arxiv.org/abs/9999.99999">Tail item</a>' in text
+
+
+def test_format_digest_tail_includes_tags_per_item():
+    item = _item(relevance=8, tags_json=json.dumps(["agent_security"]))
+
+    text = format_digest_tail([item])
+
+    assert "🏷 #безопасность_агентов" in text
 
 
 def test_format_digest_tail_lists_all_items_with_their_own_scores():

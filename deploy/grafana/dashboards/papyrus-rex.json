@@ -1,0 +1,135 @@
+{
+  "annotations": {"list": []},
+  "description": "Run history, source health, filtering and Telegram delivery for Papyrus Rex.",
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"mappings": [{"options": {"failed": {"color": "red", "index": 3}, "running": {"color": "blue", "index": 0}, "success": {"color": "green", "index": 1}, "warning": {"color": "orange", "index": 2}}, "type": "value"}], "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]}}, "overrides": []},
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+      "id": 1,
+      "options": {"colorMode": "background", "graphMode": "none", "justifyMode": "center", "orientation": "horizontal", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name", "wideLayout": true},
+      "targets": [{"queryText": "SELECT status FROM runs ORDER BY id DESC LIMIT 1", "queryType": "table", "rawQueryText": "SELECT status FROM runs ORDER BY id DESC LIMIT 1", "refId": "A", "timeColumns": []}],
+      "title": "\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u0437\u0430\u043f\u0443\u0441\u043a",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"decimals": 1, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 28}, {"color": "red", "value": 36}]}, "unit": "h"}, "overrides": []},
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+      "id": 2,
+      "options": {"colorMode": "background", "graphMode": "area", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"queryText": "SELECT ROUND((julianday('now') - julianday(MAX(finished_at))) * 24, 1) AS hours FROM runs WHERE kind = 'run-once' AND status IN ('success','warning')", "queryType": "table", "rawQueryText": "SELECT ROUND((julianday('now') - julianday(MAX(finished_at))) * 24, 1) AS hours FROM runs WHERE kind = 'run-once' AND status IN ('success','warning')", "refId": "A", "timeColumns": []}],
+      "title": "\u0427\u0430\u0441\u043e\u0432 \u0441 \u0443\u0441\u043f\u0435\u0448\u043d\u043e\u0433\u043e \u0437\u0430\u043f\u0443\u0441\u043a\u0430",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"decimals": 1, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 300}, {"color": "red", "value": 900}]}, "unit": "s"}, "overrides": []},
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+      "id": 3,
+      "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"queryText": "SELECT ROUND((julianday(finished_at) - julianday(started_at)) * 86400, 1) AS seconds FROM runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1", "queryType": "table", "rawQueryText": "SELECT ROUND((julianday(finished_at) - julianday(started_at)) * 86400, 1) AS seconds FROM runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1", "refId": "A", "timeColumns": []}],
+      "title": "\u0414\u043b\u0438\u0442\u0435\u043b\u044c\u043d\u043e\u0441\u0442\u044c \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0435\u0433\u043e \u0437\u0430\u043f\u0443\u0441\u043a\u0430",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]}}, "overrides": []},
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+      "id": 4,
+      "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"queryText": "SELECT COUNT(*) AS posts FROM topic_items WHERE status = 'posted' AND posted_at >= datetime('now','-7 days')", "queryType": "table", "rawQueryText": "SELECT COUNT(*) AS posts FROM topic_items WHERE status = 'posted' AND posted_at >= datetime('now','-7 days')", "refId": "A", "timeColumns": []}],
+      "title": "\u041f\u043e\u0441\u0442\u043e\u0432 \u0437\u0430 7 \u0434\u043d\u0435\u0439",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"axisPlacement": "auto", "drawStyle": "bars", "fillOpacity": 45, "lineWidth": 1, "showPoints": "never", "stacking": {"group": "A", "mode": "none"}}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 16, "x": 0, "y": 4},
+      "id": 5,
+      "options": {"legend": {"calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "none"}},
+      "targets": [{"queryText": "SELECT CAST(strftime('%s', started_at) AS INTEGER) AS time, new_count AS New, judged_count AS Judged, posted_count AS Posted, error_count AS Errors FROM runs WHERE kind = 'run-once' AND CAST(strftime('%s', started_at) AS INTEGER) BETWEEN $__from / 1000 AND $__to / 1000 ORDER BY time", "queryType": "time_series", "rawQueryText": "SELECT CAST(strftime('%s', started_at) AS INTEGER) AS time, new_count AS New, judged_count AS Judged, posted_count AS Posted, error_count AS Errors FROM runs WHERE kind = 'run-once' AND CAST(strftime('%s', started_at) AS INTEGER) BETWEEN $__from / 1000 AND $__to / 1000 ORDER BY time", "refId": "A", "timeColumns": ["time"]}],
+      "title": "\u0410\u043a\u0442\u0438\u0432\u043d\u043e\u0441\u0442\u044c \u0437\u0430\u043f\u0443\u0441\u043a\u043e\u0432",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"custom": {"align": "auto", "cellOptions": {"type": "auto"}, "inspect": false}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 4},
+      "id": 6,
+      "options": {"cellHeight": "sm", "footer": {"countRows": false, "fields": "", "reducer": ["sum"], "show": false}, "showHeader": true},
+      "targets": [{"queryText": "SELECT substr(started_at,1,19) AS started, kind, status, ROUND((julianday(finished_at)-julianday(started_at))*86400,1) AS sec, new_count AS new, judged_count AS judged, posted_count AS posted, error_count AS errors FROM runs ORDER BY id DESC LIMIT 20", "queryType": "table", "rawQueryText": "SELECT substr(started_at,1,19) AS started, kind, status, ROUND((julianday(finished_at)-julianday(started_at))*86400,1) AS sec, new_count AS new, judged_count AS judged, posted_count AS posted, error_count AS errors FROM runs ORDER BY id DESC LIMIT 20", "refId": "A", "timeColumns": []}],
+      "title": "\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0435 \u0437\u0430\u043f\u0443\u0441\u043a\u0438 (UTC)",
+      "type": "table"
+    },
+    {
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"custom": {"align": "auto", "cellOptions": {"type": "auto"}}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "id": 7,
+      "options": {"cellHeight": "sm", "footer": {"show": false}, "showHeader": true},
+      "targets": [{"queryText": "WITH ranked AS (SELECT topic, source, status, started_at, finished_at, fetched_count, new_count, error_text, ROW_NUMBER() OVER (PARTITION BY topic,source ORDER BY id DESC) rn FROM source_runs) SELECT topic, source, status, substr(finished_at,1,19) AS finished, fetched_count AS fetched, new_count AS new, error_text AS error FROM ranked WHERE rn=1 ORDER BY topic,source", "queryType": "table", "rawQueryText": "WITH ranked AS (SELECT topic, source, status, started_at, finished_at, fetched_count, new_count, error_text, ROW_NUMBER() OVER (PARTITION BY topic,source ORDER BY id DESC) rn FROM source_runs) SELECT topic, source, status, substr(finished_at,1,19) AS finished, fetched_count AS fetched, new_count AS new, error_text AS error FROM ranked WHERE rn=1 ORDER BY topic,source", "refId": "A", "timeColumns": []}],
+      "title": "\u0421\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 \u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a\u043e\u0432 (\u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u0437\u0430\u043f\u0443\u0441\u043a)",
+      "type": "table"
+    },
+    {
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 6, "x": 12, "y": 12},
+      "id": 8,
+      "options": {"displayLabels": ["name", "percent"], "legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "pieType": "donut", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": true}, "tooltip": {"hideZeros": false, "mode": "single", "sort": "none"}},
+      "targets": [{"queryText": "SELECT status, COUNT(*) AS value FROM topic_items GROUP BY status ORDER BY value DESC", "queryType": "table", "rawQueryText": "SELECT status, COUNT(*) AS value FROM topic_items GROUP BY status ORDER BY value DESC", "refId": "A", "timeColumns": []}],
+      "title": "\u0421\u0442\u0430\u0442\u0443\u0441\u044b \u043c\u0430\u0442\u0435\u0440\u0438\u0430\u043b\u043e\u0432",
+      "type": "piechart"
+    },
+    {
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"custom": {"align": "auto", "cellOptions": {"type": "auto"}}}, "overrides": []},
+      "gridPos": {"h": 8, "w": 6, "x": 18, "y": 12},
+      "id": 9,
+      "options": {"cellHeight": "sm", "footer": {"show": false}, "showHeader": true},
+      "targets": [{"queryText": "SELECT substr(t.posted_at,1,19) AS posted, t.topic, t.relevance AS score, i.title, t.tg_message_id AS msg FROM topic_items t JOIN items i ON i.id=t.item_id WHERE t.status='posted' ORDER BY t.posted_at DESC LIMIT 12", "queryType": "table", "rawQueryText": "SELECT substr(t.posted_at,1,19) AS posted, t.topic, t.relevance AS score, i.title, t.tg_message_id AS msg FROM topic_items t JOIN items i ON i.id=t.item_id WHERE t.status='posted' ORDER BY t.posted_at DESC LIMIT 12", "refId": "A", "timeColumns": []}],
+      "title": "\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0435 \u043f\u043e\u0441\u0442\u044b (UTC)",
+      "type": "table"
+    },
+    {
+      "datasource": {"type": "frser-sqlite-datasource", "uid": "${datasource}"},
+      "fieldConfig": {"defaults": {"custom": {"align": "auto", "cellOptions": {"type": "auto"}}}, "overrides": []},
+      "gridPos": {"h": 7, "w": 24, "x": 0, "y": 20},
+      "id": 10,
+      "options": {"cellHeight": "sm", "footer": {"show": false}, "showHeader": true},
+      "targets": [{"queryText": "SELECT substr(started_at,1,19) AS started, kind, status, error_count AS errors, error_text FROM runs WHERE error_count > 0 OR status='failed' ORDER BY id DESC LIMIT 30", "queryType": "table", "rawQueryText": "SELECT substr(started_at,1,19) AS started, kind, status, error_count AS errors, error_text FROM runs WHERE error_count > 0 OR status='failed' ORDER BY id DESC LIMIT 30", "refId": "A", "timeColumns": []}],
+      "title": "\u041f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0435 \u043e\u0448\u0438\u0431\u043a\u0438",
+      "type": "table"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "tags": ["papyrus-rex", "agent"],
+  "templating": {
+    "list": [
+      {
+        "current": {"selected": true, "text": "Papyrus Rex SQLite", "value": "papyrus-rex-sqlite"},
+        "hide": 0,
+        "label": "Project database",
+        "name": "datasource",
+        "options": [],
+        "query": "frser-sqlite-datasource",
+        "refresh": 1,
+        "type": "datasource"
+      }
+    ]
+  },
+  "time": {"from": "now-14d", "to": "now"},
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Papyrus Rex \u2014 \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435 \u0430\u0433\u0435\u043d\u0442\u0430",
+  "uid": "papyrus-rex",
+  "version": 1,
+  "weekStart": "monday"
+}

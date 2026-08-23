@@ -49,8 +49,8 @@ def test_build_judge_prompt_handles_missing_abstract_and_signals():
 async def test_judge_item_calls_llm_and_returns_verdict(monkeypatch):
     captured = {}
 
-    async def fake_call_json(*, model, api_key, api_base, messages, response_model, max_tokens):
-        captured["model"] = model
+    async def fake_call_json(*, endpoints, messages, response_model, max_tokens):
+        captured["endpoints"] = endpoints
         captured["response_model"] = response_model
         return Verdict(score=8, reason="Прямо в тему", tags=["code-review"])
 
@@ -60,5 +60,6 @@ async def test_judge_item_calls_llm_and_returns_verdict(monkeypatch):
     verdict = await judge_item(_topic(), _row(), settings)
 
     assert verdict.score == 8
-    assert captured["model"] == "test/model"
+    assert captured["endpoints"][0].model == "test/model"
+    assert captured["endpoints"][0].api_key == "k"
     assert captured["response_model"] is Verdict

@@ -1,0 +1,28 @@
+[Unit]
+Description=Papyrus Rex: Telegram article discussions
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=prex
+Group=prex
+Restart=always
+RestartSec=10
+ExecStartPre=-/usr/bin/docker rm -f papyrus-rex-discussions
+ExecStart=/usr/bin/docker run --rm --name papyrus-rex-discussions \
+    --env-file /etc/papyrus-rex.env \
+    -e DISCUSSION_INSTANCES_FILE=/app/discussions.yaml \
+    -v /var/lib/papyrus-rex/data:/aicr-data \
+    -v /var/lib/papyrus-rex/tihon:/tihon-data \
+    -v /var/lib/papyrus-rex/discussions:/state \
+    -v /opt/papyrus-rex/config:/aicr-config:ro \
+    -v /opt/papyrus-rex/config-tihon:/tihon-config:ro \
+    -v /opt/papyrus-rex/deploy/discussions.yaml:/app/discussions.yaml:ro \
+    papyrus-rex:latest discussions
+ExecStop=/usr/bin/docker stop -t 30 papyrus-rex-discussions
+TimeoutStopSec=40
+
+[Install]
+WantedBy=multi-user.target

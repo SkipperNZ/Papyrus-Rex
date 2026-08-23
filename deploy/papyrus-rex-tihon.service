@@ -1,0 +1,19 @@
+[Unit]
+Description=Papyrus Rex Tihon: isolated monitoring run
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=prex
+Group=prex
+TimeoutStartSec=6h
+ExecStart=/usr/bin/docker run --rm \
+    --env-file /etc/papyrus-rex.env \
+    -v /var/lib/papyrus-rex/tihon:/data \
+    -v /opt/papyrus-rex/config-tihon:/app/config:ro \
+    papyrus-rex:latest run-once
+
+[Install]
+WantedBy=multi-user.target

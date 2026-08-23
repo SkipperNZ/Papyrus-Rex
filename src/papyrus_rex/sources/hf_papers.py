@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -20,6 +21,7 @@ API_URL = "https://huggingface.co/api/daily_papers"
 REQUEST_TIMEOUT = 30.0
 USER_AGENT = "papyrus-rex/0.1"
 REQUEST_DELAY_SECONDS = 0.5
+MAX_DAYS_PER_FETCH = 30
 
 
 @register
@@ -42,26 +44,71 @@ class HfPapersSource(BaseSource):
         return resp.json()
 
     async def fetch(self, since: datetime, state: SourceState) -> FetchResult:
-        return await self._fetch_range(since, datetime.now(UTC))
+        return await self._fetch_range(since, datetime.now(UTC), state)
 
-    async def _fetch_range(self, since: datetime, until: datetime) -> FetchResult:
+    async def _fetch_range(
+        self, since: datetime, until: datetime, state: SourceState | None = None
+    ) -> FetchResult:
         """Разбито на отдельный метод с явной верхней границей — так тесты
         не зависят от реального wall-clock "сейчас"."""
         items: list[RawItem] = []
         day = since.date()
+        days_fetched = 0
+        batching_enabled = state is not None
+
+        cursor = _load_cursor(state.cursor if state else None)
+        if cursor:
+            since = datetime.fromisoformat(cursor["since"])
+            day = datetime.fromisoformat(cursor["next_day"]).date()
 
         async with httpx.AsyncClient() as client:
             while day <= until.date():
-                entries = await self._fetch_day(client, day.isoformat())
+                try:
+                    entries = await self._fetch_day(client, day.isoformat())
+                except Exception as exc:  # preserve completed days for the next run
+                    return FetchResult(
+                        items=items,
+                        cursor=_dump_cursor(since, day),
+                        complete=False,
+                        error=f"{type(exc).__name__}: {exc}",
+                    )
                 for entry in entries:
                     raw_item = _to_raw_item(self.name, entry)
                     if raw_item.published_at >= since:
                         items.append(raw_item)
                 day += timedelta(days=1)
+                days_fetched += 1
+                if batching_enabled and day <= until.date() and days_fetched >= MAX_DAYS_PER_FETCH:
+                    return FetchResult(
+                        items=items,
+                        cursor=_dump_cursor(since, day),
+                        complete=False,
+                    )
                 if day <= until.date():
                     await asyncio.sleep(REQUEST_DELAY_SECONDS)
 
         return FetchResult(items=items, cursor=None)
+
+
+def _load_cursor(value: str | None) -> dict | None:
+    if not value:
+        return None
+    try:
+        cursor = json.loads(value)
+    except (TypeError, ValueError):
+        return None
+    return cursor if cursor.get("kind") == "hf_backfill" else None
+
+
+def _dump_cursor(since: datetime, next_day) -> str:
+    return json.dumps(
+        {
+            "kind": "hf_backfill",
+            "since": since.isoformat(),
+            "next_day": next_day.isoformat(),
+        },
+        separators=(",", ":"),
+    )
 
 
 def _to_raw_item(source_name: str, entry: dict) -> RawItem:

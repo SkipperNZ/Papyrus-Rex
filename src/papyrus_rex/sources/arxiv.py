@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 from datetime import UTC, datetime
 
@@ -18,6 +19,7 @@ PAGE_SIZE = 100
 RATE_LIMIT_SECONDS = 3.0
 REQUEST_TIMEOUT = 30.0
 USER_AGENT = "papyrus-rex/0.1"
+MAX_PAGES_PER_FETCH = 5
 
 _VERSION_SUFFIX_RE = re.compile(r"v\d+$")
 
@@ -56,10 +58,24 @@ class ArxivSource(BaseSource):
         query = self.cfg["query"]
         items: list[RawItem] = []
         start = 0
+        pages_fetched = 0
+
+        cursor = _load_cursor(state.cursor, query)
+        if cursor:
+            since = datetime.fromisoformat(cursor["since"])
+            start = cursor["next_start"]
 
         async with httpx.AsyncClient() as client:
             while True:
-                xml = await self._fetch_page(client, query, start)
+                try:
+                    xml = await self._fetch_page(client, query, start)
+                except Exception as exc:  # preserve completed pages for the next run
+                    return FetchResult(
+                        items=items,
+                        cursor=_dump_cursor(query, since, start),
+                        complete=False,
+                        error=f"{type(exc).__name__}: {exc}",
+                    )
                 entries = feedparser.parse(xml).entries
                 if not entries:
                     break
@@ -74,10 +90,41 @@ class ArxivSource(BaseSource):
 
                 if reached_since or len(entries) < PAGE_SIZE:
                     break
+                pages_fetched += 1
                 start += PAGE_SIZE
+                if pages_fetched >= MAX_PAGES_PER_FETCH:
+                    return FetchResult(
+                        items=items,
+                        cursor=_dump_cursor(query, since, start),
+                        complete=False,
+                    )
                 await asyncio.sleep(RATE_LIMIT_SECONDS)
 
         return FetchResult(items=items, cursor=None)
+
+
+def _load_cursor(value: str | None, query: str) -> dict | None:
+    if not value:
+        return None
+    try:
+        cursor = json.loads(value)
+    except (TypeError, ValueError):
+        return None
+    if cursor.get("kind") != "arxiv_backfill" or cursor.get("query") != query:
+        return None
+    return cursor
+
+
+def _dump_cursor(query: str, since: datetime, next_start: int) -> str:
+    return json.dumps(
+        {
+            "kind": "arxiv_backfill",
+            "query": query,
+            "since": since.isoformat(),
+            "next_start": next_start,
+        },
+        separators=(",", ":"),
+    )
 
 
 def _entry_published_at(entry) -> datetime:
@@ -87,6 +134,7 @@ def _entry_published_at(entry) -> datetime:
 def _to_raw_item(source_name: str, entry, published_at: datetime) -> RawItem:
     external_id = strip_version(entry.id.rsplit("/", 1)[-1])
     categories = [tag["term"] for tag in entry.get("tags", [])]
+    authors = [author.get("name") for author in entry.get("authors", []) if author.get("name")]
     return RawItem(
         source=source_name,
         external_id=external_id,
@@ -94,5 +142,5 @@ def _to_raw_item(source_name: str, entry, published_at: datetime) -> RawItem:
         title=" ".join(entry.title.split()),
         abstract=entry.get("summary"),
         published_at=published_at,
-        extra={"categories": categories},
+        extra={"categories": categories, "authors": authors},
     )

@@ -6,16 +6,19 @@ import asyncio
 import logging
 import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import typer
 
-from papyrus_rex import db, healthcheck, repo
+from papyrus_rex import db, healthcheck, llm, repo, tagging
 from papyrus_rex.config import ConfigError, load_settings, load_topics
 from papyrus_rex.digest import run_digest
+from papyrus_rex.discussions import run_discussion_bot
 from papyrus_rex.pipeline import run_once
 
 # регистрация источников (заполняет SOURCE_REGISTRY на импорте)
 from papyrus_rex.sources import arxiv, hackernews, hf_papers, rss  # noqa: F401
+from papyrus_rex.taxonomy import TAXONOMY_VERSION
 from papyrus_rex.tg.sender import TelegramSender
 
 for _stream in (sys.stdout, sys.stderr):
@@ -34,6 +37,16 @@ def _setup_logging() -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+
+
+def _export_dashboard(conn, settings) -> None:
+    destination = settings.dashboard_db_path or str(
+        Path(settings.db_path).with_name("dashboard.db")
+    )
+    try:
+        repo.export_dashboard_snapshot(conn, destination)
+    except Exception:  # dashboard freshness must not break article delivery
+        logging.getLogger(__name__).exception("failed to export dashboard snapshot")
 
 
 @app.command("run-once")
@@ -60,8 +73,26 @@ def run_once_cmd(
 
     settings = load_settings()
     conn = db.connect(settings.db_path)
+    run_id = repo.start_run(conn, "run-once", topic_filter=topic, dry_run=dry_run)
+    _export_dashboard(conn, settings)
     try:
         report = asyncio.run(run_once(conn, topics, settings, dry_run=dry_run))
+        repo.record_source_runs(conn, run_id, report.source_results)
+        repo.finish_run(
+            conn,
+            run_id,
+            "warning" if report.errors else "success",
+            new_count=len(report.new_items),
+            judged_count=len(report.judged),
+            posted_count=len(report.posted),
+            errors=report.errors,
+        )
+    except Exception as exc:
+        repo.finish_run(conn, run_id, "failed", errors=[f"{type(exc).__name__}: {exc}"])
+        _export_dashboard(conn, settings)
+        raise
+    else:
+        _export_dashboard(conn, settings)
     finally:
         conn.close()
 
@@ -148,6 +179,14 @@ def digest_cmd(
     else:
         topics = [t for t in topics if t.mode == "digest"]
         if not topics:
+            settings = load_settings()
+            conn = db.connect(settings.db_path)
+            try:
+                run_id = repo.start_run(conn, "digest")
+                repo.finish_run(conn, run_id, "success")
+                _export_dashboard(conn, settings)
+            finally:
+                conn.close()
             typer.echo("Нет тем с mode=digest.")
             return
 
@@ -158,8 +197,24 @@ def digest_cmd(
 
     conn = db.connect(settings.db_path)
     sender = TelegramSender(settings.telegram_bot_token)
+    run_id = repo.start_run(conn, "digest", topic_filter=topic)
+    _export_dashboard(conn, settings)
     try:
         results = asyncio.run(run_digest(conn, topics, settings, sender))
+        errors = [f"digest:{topic_id}: failed" for topic_id, count in results.items() if count < 0]
+        repo.finish_run(
+            conn,
+            run_id,
+            "warning" if errors else "success",
+            posted_count=sum(max(count, 0) for count in results.values()),
+            errors=errors,
+        )
+    except Exception as exc:
+        repo.finish_run(conn, run_id, "failed", errors=[f"{type(exc).__name__}: {exc}"])
+        _export_dashboard(conn, settings)
+        raise
+    else:
+        _export_dashboard(conn, settings)
     finally:
         conn.close()
 
@@ -170,6 +225,97 @@ def digest_cmd(
             typer.echo(f"{topic_id}: нечего постить")
         else:
             typer.echo(f"{topic_id}: дайджест отправлен, {count} материалов")
+
+
+@app.command("dashboard-snapshot")
+def dashboard_snapshot_cmd() -> None:
+    """Create a consistent read-only SQLite snapshot for Grafana."""
+    settings = load_settings()
+    conn = db.connect(settings.db_path)
+    try:
+        _export_dashboard(conn, settings)
+    finally:
+        conn.close()
+    typer.echo("Dashboard snapshot updated.")
+
+
+@app.command("tag-backfill")
+def tag_backfill_cmd(
+    batch_size: int | None = typer.Option(
+        None, "--batch-size", min=1, max=200, help="Статей в одном LLM-вызове"
+    ),
+    limit: int | None = typer.Option(None, "--limit", min=1, help="Обработать не более N статей"),
+    max_calls: int | None = typer.Option(
+        None, "--max-calls", min=1, help="Лимит LLM-вызовов для этого запуска"
+    ),
+) -> None:
+    """Проставить канонические теги существующим статьям без постинга в Telegram."""
+    _setup_logging()
+    settings = load_settings()
+    conn = db.connect(settings.db_path)
+    chosen_batch_size = batch_size or settings.article_tagging_batch_size
+    budget = llm.LlmBudget(limit=max_calls or settings.llm_call_budget)
+    try:
+        pending = repo.get_items_needing_tagging(conn, TAXONOMY_VERSION, limit=limit)
+        if not pending:
+            typer.echo(f"Все статьи уже размечены таксономией {TAXONOMY_VERSION}.")
+            _export_dashboard(conn, settings)
+            return
+
+        typer.echo(
+            f"К разметке: {len(pending)}; batch={chosen_batch_size}; taxonomy={TAXONOMY_VERSION}"
+        )
+        tagged_total = 0
+        errors: list[str] = []
+        for offset in range(0, len(pending), chosen_batch_size):
+            if not budget.has_room():
+                typer.secho(
+                    "Лимит LLM-вызовов исчерпан; прогресс сохранён.",
+                    fg=typer.colors.YELLOW,
+                )
+                break
+            batch = pending[offset : offset + chosen_batch_size]
+            tagged_count, batch_errors = asyncio.run(
+                tagging.tag_and_store_resilient(conn, batch, settings, budget)
+            )
+            tagged_total += tagged_count
+            errors.extend(batch_errors)
+            typer.echo(
+                f"Обработано {min(offset + len(batch), len(pending))}/{len(pending)}; "
+                f"сохранено={tagged_total}; calls={budget.used}/{budget.limit}"
+            )
+        _export_dashboard(conn, settings)
+    finally:
+        conn.close()
+
+    typer.echo(f"Готово: размечено {tagged_total} статей.")
+    if errors:
+        typer.secho(f"Не удалось разметить {len(errors)} статей:", fg=typer.colors.YELLOW)
+        for error in errors[:20]:
+            typer.secho(f"  - {error}", fg=typer.colors.YELLOW)
+
+
+@app.command("discussions")
+def discussions_cmd() -> None:
+    """Long-poll Telegram comments and answer questions about posted articles."""
+    _setup_logging()
+    settings = load_settings()
+    try:
+        asyncio.run(run_discussion_bot(settings))
+    except KeyboardInterrupt:
+        typer.echo("Discussion poller stopped.")
+
+
+@app.command("web")
+def web_cmd() -> None:
+    """Serve the multi-instance article catalogue and article Q&A."""
+    import uvicorn
+
+    from papyrus_rex.web import create_app
+
+    _setup_logging()
+    settings = load_settings()
+    uvicorn.run(create_app(settings), host=settings.web_host, port=settings.web_port)
 
 
 @app.command("stats")

@@ -61,7 +61,11 @@ def _make_pending_items(conn, topic_id, count):
 
 
 async def _fake_summarize(topic, item_row, settings):
-    return Summary(overview="o", tldr=[f"tldr for {item_row['title']}"], why_relevant="relevant")
+    return Summary(
+        overview="o",
+        tldr=[f"tldr for {item_row['title']}"],
+        how_to_apply="run an experiment",
+    )
 
 
 async def test_digest_sends_header_then_one_message_per_top_item_then_tail(tmp_path, monkeypatch):

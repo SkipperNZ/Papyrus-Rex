@@ -78,3 +78,24 @@ async def test_fetch_dedupes_across_queries(monkeypatch, fixtures_dir):
 
     # два запроса вернули одни и те же hits — должны схлопнуться по objectID
     assert len(result.items) == len(page["hits"])
+
+
+async def test_fetch_checkpoints_and_resumes_pages(monkeypatch, fixtures_dir):
+    page = _page(fixtures_dir)
+    page["nbPages"] = 2
+    source = _patched_source(monkeypatch, page)
+    monkeypatch.setattr("papyrus_rex.sources.hackernews.MAX_PAGES_PER_FETCH", 1)
+    from datetime import UTC, datetime
+
+    since = datetime(2020, 1, 1, tzinfo=UTC)
+    first = await source.fetch(since, SourceState(source_key="hackernews:tihon"))
+    second = await source.fetch(
+        since,
+        SourceState(source_key="hackernews:tihon", cursor=first.cursor),
+    )
+
+    assert first.complete is False
+    assert '"page":1' in first.cursor
+    assert len(first.items) == len(page["hits"])
+    assert second.complete is True
+    assert second.cursor is None

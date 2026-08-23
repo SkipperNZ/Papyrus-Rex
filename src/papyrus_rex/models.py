@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 
 class RawItem(BaseModel):
@@ -33,7 +33,7 @@ class Summary(BaseModel):
 
     overview: str
     tldr: list[str]
-    why_relevant: str
+    how_to_apply: str = Field(validation_alias=AliasChoices("how_to_apply", "why_relevant"))
 
 
 class Topic(BaseModel):
@@ -43,6 +43,8 @@ class Topic(BaseModel):
     name: str
     language: str = "en"
     description: str
+    judge_instructions: str | None = None
+    application_instructions: str | None = None
     keywords: list[str] = Field(default_factory=list)
     negative_keywords: list[str] = Field(default_factory=list)
     sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
